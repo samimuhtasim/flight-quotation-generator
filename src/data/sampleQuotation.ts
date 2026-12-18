@@ -42,7 +42,7 @@ export function createSampleQuotation(today: Date): Quotation {
       departure: { cabin: { weightKg: 7, pieces: 1, perPassenger: true }, checked: { weightKg: 30, pieces: null, perPassenger: true } },
       return: { cabin: { weightKg: 7, pieces: 1, perPassenger: true }, checked: { weightKg: 30, pieces: null, perPassenger: true } },
     },
-    fares: [{ ...base.fares[0], regularTotal: 345000, discountedTotal: 328500 }],
+    fares: [{ ...base.fares[0], regularTotal: 345000, discountedTotal: 328500, breakdown: null }],
     conditions: base.conditions.map((condition) =>
       (condition.id === 'changeable' || condition.id === 'nonrefundable' ? { ...condition, enabled: true } : condition)),
   };

@@ -10,9 +10,10 @@ import { formatTime12, parseTimeInput } from '../src/lib/timeFormatter';
 import { formatQuotationDate, ordinal } from '../src/lib/dateFormatter';
 import { formatMoney, parseAmount } from '../src/lib/currencyFormatter';
 import { formatBaggageItem } from '../src/lib/baggageFormatter';
-import { farePayingCount } from '../src/lib/fareCalculator';
+import { farePayingCount, payableAt, withBreakdown, workOutFare } from '../src/lib/fareCalculator';
 import { validateQuotation } from '../src/lib/validationEngine';
-import type { Direction, FlightSegment, Quotation } from '../src/types/quotation';
+import { createSampleQuotation } from '../src/data/sampleQuotation';
+import type { Direction, FareBreakdown, FlightSegment, Quotation } from '../src/types/quotation';
 
 const TODAY = '2026-11-01';
 
@@ -409,5 +410,36 @@ describe('reference data', () => {
     expect(new Set(AIRPORTS.map((airport) => airport.code)).size).toBe(AIRPORTS.length);
     expect(AIRPORTS.filter((airport) => !/^[A-Z]{3}$/.test(airport.code) || !airport.city || !airport.name || !/^[A-Z]{2}$/.test(airport.country))).toEqual([]);
     expect(new Set(AIRLINES.map((airline) => airline.code)).size).toBe(AIRLINES.length);
+  });
+});
+
+describe('fare from base fare and tax', () => {
+  // The worked example on the FlightCalc sheet.
+  const sheet: FareBreakdown = { baseFare: 43358, tax: 100156, discountPercent: 7, aitPercent: 0.3, markup: null, posChargePercent: null };
+
+  it('matches the FlightCalc sheet, including its table of discounts', () => {
+    expect(workOutFare(sheet, 7)).toEqual({ regular: 143514, discounted: 140909, net: 140909, margin: 0 });
+    expect([2, 3, 4, 5, 6, 7].map((percent) => payableAt(sheet, percent))).toEqual([143077, 142644, 142210, 141777, 141343, 140909]);
+  });
+
+  it('prints the worked out prices, shared per passenger', () => {
+    const quotation = oneWay();
+    quotation.fares = [withBreakdown(createFare(), sheet, 7)];
+    expect(text(quotation)).toContain('BDT 143,514 (Before discount | BDT 71,757 per pax)\nBDT 140,909 (After discount | Cash / NPSB Bank Transfer | BDT 70,455 per pax)');
+  });
+
+  it('adds markup and the card charge, and measures the margin against the net price', () => {
+    expect(workOutFare({ ...sheet, discountPercent: 5, markup: 500 }, 7)).toEqual({ regular: 143514, discounted: 142277, net: 140909, margin: 1368 });
+    expect(payableAt({ ...sheet, posChargePercent: 1 }, 7)).toBe(142319);
+  });
+
+  it('waits for both base fare and tax', () => {
+    const fare = withBreakdown(createFare(), { ...sheet, tax: null }, 7);
+    expect([fare.regularTotal, fare.discountedTotal]).toEqual([null, null]);
+  });
+
+  it('starts new fares on the calculator and keeps typed prices typed', () => {
+    expect(createFare().breakdown).toMatchObject({ discountPercent: 7, aitPercent: 0.3, baseFare: null });
+    expect(createSampleQuotation(new Date(2026, 10, 1)).fares[0].breakdown).toBeNull();
   });
 });

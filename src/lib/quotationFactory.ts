@@ -1,5 +1,5 @@
 import type {
-  AppSettings, BaggageAllowance, Direction, FareOption, FlightSegment, Quotation,
+  AppSettings, BaggageAllowance, Direction, FareBreakdown, FareOption, FlightSegment, Quotation,
 } from '../types/quotation';
 import { createConditions, DEFAULT_AVAILABILITY_NOTE } from './conditions';
 
@@ -9,7 +9,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultPaymentDescription: 'Cash / NPSB Bank Transfer',
   availabilityNoteOn: true,
   availabilityNoteText: DEFAULT_AVAILABILITY_NOTE,
+  defaultDiscountPercent: 7,
+  netDiscountPercent: 7,
+  aitPercent: 0.3,
 };
+
+export function createBreakdown(settings: AppSettings = DEFAULT_SETTINGS): FareBreakdown {
+  return {
+    baseFare: null, tax: null, discountPercent: settings.defaultDiscountPercent, aitPercent: settings.aitPercent, markup: null, posChargePercent: null,
+  };
+}
 
 export function createId(prefix: string): string {
   const random = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -55,6 +64,7 @@ export function createFare(settings: AppSettings = DEFAULT_SETTINGS, values: Par
     discountedPerPassengerOverride: null,
     paymentDescription: settings.defaultPaymentDescription,
     conditions: '',
+    breakdown: createBreakdown(settings),
     ...values,
   };
 }

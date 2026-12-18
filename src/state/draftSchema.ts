@@ -176,6 +176,19 @@ function readQuotation(source: Json, read: Reader): Quotation {
         discountedPerPassengerOverride: read.amount(item, 'discountedPerPassengerOverride', at),
         paymentDescription: read.text(item, 'paymentDescription', at),
         conditions: read.text(item, 'conditions', at),
+        // Older drafts have no breakdown: their prices were typed in, so they stay that way.
+        breakdown: item.breakdown === undefined || item.breakdown === null ? null : (() => {
+          const saved = read.object(item, 'breakdown', at);
+          const number = (key: string) => read.amount(saved, key, `${at}.breakdown`);
+          return {
+            baseFare: number('baseFare'),
+            tax: number('tax'),
+            discountPercent: number('discountPercent'),
+            aitPercent: number('aitPercent'),
+            markup: number('markup'),
+            posChargePercent: number('posChargePercent'),
+          };
+        })(),
       };
     }),
     conditions: CONDITION_DEFINITIONS.map(({ id, defaultText }) => {

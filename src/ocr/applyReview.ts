@@ -25,7 +25,13 @@ const fareField = (label: string, key: keyof FareOption): ScalarBinding => ({
   label,
   get: (quotation) => (quotation.fares[0]?.[key] as Value | null) ?? null,
   set: (quotation, value) => ({
-    ...quotation, fares: quotation.fares.map((fare, index) => (index === 0 ? { ...fare, [key]: value } : fare)),
+    ...quotation,
+    fares: quotation.fares.map((fare, index) => {
+      if (index !== 0) return fare;
+      // A price read from a screenshot is used as it is, not worked out from base fare and tax.
+      const next = { ...fare, [key]: value } as FareOption;
+      return key === 'currency' ? next : { ...next, breakdown: null };
+    }),
   }),
 });
 

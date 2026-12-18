@@ -79,11 +79,29 @@ export interface BaggageConfig {
   return: BaggageAllowance;
 }
 
+/**
+ * Pricing from base fare and tax, as on the team's FlightCalc sheet. Amounts are
+ * totals for all passengers. Empty percentages and amounts count as zero.
+ */
+export interface FareBreakdown {
+  baseFare: number | null;
+  tax: number | null;
+  /** Taken off the base fare only. */
+  discountPercent: number | null;
+  /** Advance income tax, charged on base fare plus tax. */
+  aitPercent: number | null;
+  /** Added to the price after discount. */
+  markup: number | null;
+  /** Card machine charge, applied to the whole price after discount. */
+  posChargePercent: number | null;
+}
+
 export interface FareOption {
   id: string;
   /** Shown above the fare, for example "Economy Class" or "Option 1". */
   label: string;
   currency: string;
+  /** Worked out from `breakdown` when there is one, otherwise typed in. */
   regularTotal: number | null;
   discountedTotal: number | null;
   regularPerPassengerOverride: number | null;
@@ -91,6 +109,8 @@ export interface FareOption {
   paymentDescription: string;
   /** One condition per line, printed directly under this fare. */
   conditions: string;
+  /** Null when the prices are typed in by hand, or came from a screenshot. */
+  breakdown: FareBreakdown | null;
 }
 
 export type ConditionId =
@@ -149,6 +169,11 @@ export interface AppSettings {
   defaultPaymentDescription: string;
   availabilityNoteOn: boolean;
   availabilityNoteText: string;
+  /** Discount a new fare starts with. */
+  defaultDiscountPercent: number;
+  /** The most that can be given away. The margin shown is measured against this. */
+  netDiscountPercent: number;
+  aitPercent: number;
 }
 
 export type Severity = 'error' | 'warning';

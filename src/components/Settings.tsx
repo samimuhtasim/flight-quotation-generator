@@ -2,7 +2,7 @@ import { useApp } from '../state/AppState';
 import { CURRENCIES } from '../lib/currencyFormatter';
 import { DEFAULT_SETTINGS } from '../lib/quotationFactory';
 import { BoldStyleControl } from './preview/BoldStyleControl';
-import { Button, Checkbox, Field, TextInput } from './ui/controls';
+import { Button, Checkbox, Field, NumberInput, TextInput } from './ui/controls';
 import { Dialog } from './ui/Dialog';
 
 export function Settings({ onClose }: { onClose: () => void }) {
@@ -53,6 +53,30 @@ export function Settings({ onClose }: { onClose: () => void }) {
               <textarea id={id} rows={2} className="field" value={settings.availabilityNoteText} onChange={(event) => changeSettings({ availabilityNoteText: event.target.value })} />
             )}
           </Field>
+        </section>
+
+        <section className="space-y-4">
+          <div>
+            <h3 className="font-semibold">Working out prices from base fare and tax</h3>
+            <p className="text-sm text-muted">The margin on the form is measured against the net discount, the most that can be given.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Starting discount %">
+              {({ id }) => (
+                <NumberInput decimals id={id} value={settings.defaultDiscountPercent} onValue={(value) => changeSettings({ defaultDiscountPercent: value ?? 0 })} />
+              )}
+            </Field>
+            <Field label="Net discount %">
+              {({ id }) => (
+                <NumberInput decimals id={id} value={settings.netDiscountPercent} onValue={(value) => changeSettings({ netDiscountPercent: value ?? 0 })} />
+              )}
+            </Field>
+            <Field label="AIT %">
+              {({ id }) => (
+                <NumberInput decimals id={id} value={settings.aitPercent} onValue={(value) => changeSettings({ aitPercent: value ?? 0 })} />
+              )}
+            </Field>
+          </div>
         </section>
 
         <section>

@@ -1,4 +1,50 @@
-import type { FareOption, PassengerInfo } from '../types/quotation';
+import type { FareBreakdown, FareOption, PassengerInfo } from '../types/quotation';
+
+/** Whole currency units. The small nudge stops 0.5 turning into 0.4999 on the way. */
+const whole = (amount: number) => Math.round(Number(amount.toFixed(6)));
+
+/**
+ * The FlightCalc "Payable" cell:
+ * (base x (1 - discount%) + markup + tax + AIT% x (base + tax)) x (1 + POS charge%), rounded.
+ */
+export function payableAt(breakdown: FareBreakdown, discountPercent: number, includeMarkup = true): number | null {
+  const { baseFare: base, tax } = breakdown;
+  if (base === null || tax === null) return null;
+  const ait = ((breakdown.aitPercent ?? 0) / 100) * (base + tax);
+  const markup = includeMarkup ? breakdown.markup ?? 0 : 0;
+  return whole((base * (1 - discountPercent / 100) + markup + tax + ait) * (1 + (breakdown.posChargePercent ?? 0) / 100));
+}
+
+export interface FareWorking {
+  /** Before discount: base fare plus tax. */
+  regular: number;
+  /** After discount: the sheet's Payable. */
+  discounted: number;
+  /** The price at the net discount, without markup. */
+  net: number;
+  /** What is kept over the net price. Never printed in a quotation. */
+  margin: number;
+}
+
+export function workOutFare(breakdown: FareBreakdown, netDiscountPercent: number): FareWorking | null {
+  const discounted = payableAt(breakdown, breakdown.discountPercent ?? 0);
+  const net = payableAt(breakdown, netDiscountPercent, false);
+  if (discounted === null || net === null) return null;
+  return { regular: whole(breakdown.baseFare! + breakdown.tax!), discounted, net, margin: discounted - net };
+}
+
+/** A fare with new breakdown values, and the prices worked out from them. */
+export function withBreakdown(fare: FareOption, breakdown: FareBreakdown, netDiscountPercent: number): FareOption {
+  const working = workOutFare(breakdown, netDiscountPercent);
+  return {
+    ...fare,
+    breakdown,
+    regularTotal: working?.regular ?? null,
+    discountedTotal: working?.discounted ?? null,
+    regularPerPassengerOverride: null,
+    discountedPerPassengerOverride: null,
+  };
+}
 
 export function totalPassengers(passengers: PassengerInfo): number {
   const extras = passengers.extraGroups.reduce((sum, group) => sum + group.count, 0);
