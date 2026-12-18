@@ -30,7 +30,9 @@ export function Header({ onHome, onNew, onDrafts, onSettings, onHelp }: {
       <div className="mx-auto flex h-14 max-w-[88rem] items-center justify-between gap-3 px-4 sm:px-6">
         <button type="button" className="flex min-w-0 items-center gap-2.5 rounded-lg" onClick={onHome}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><PlaneTakeoff aria-hidden className="size-[18px]" /></span>
-          <span className="text-left text-[15px] font-semibold leading-tight sm:text-base">Flight Quotation Generator</span>
+          <span className="text-left text-[15px] font-semibold leading-tight sm:text-base">
+            Flight Quotation<span className="hidden sm:inline"> Generator</span>
+          </span>
         </button>
         <nav aria-label="Main" className="flex shrink-0 items-center gap-0.5">
           <NavButton icon={FilePlus2} label="New Quotation" onClick={onNew} />
