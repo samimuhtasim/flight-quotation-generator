@@ -9,10 +9,10 @@ import { formatTime12, parseTimeInput } from '../../lib/timeFormatter';
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
 const BUTTON_STYLES = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 border-transparent',
+  primary: 'bg-brand-600 text-white hover:bg-brand-hover border-transparent',
   secondary: 'bg-surface text-ink border-line-strong hover:border-muted hover:bg-sunken',
   quiet: 'bg-transparent text-brand-700 border-transparent hover:bg-brand-50',
-  danger: 'bg-danger text-white border-transparent hover:bg-[#8f2019]',
+  danger: 'bg-danger-strong text-white border-transparent hover:bg-danger-hover',
 } as const;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

@@ -1,7 +1,10 @@
-import { FilePlus2, FolderOpen, PlaneTakeoff, Settings as SettingsIcon, type LucideIcon } from 'lucide-react';
+import { FilePlus2, FolderOpen, Moon, PlaneTakeoff, Settings as SettingsIcon, Sun, type LucideIcon } from 'lucide-react';
+import { useTheme } from '../lib/theme';
 import { useApp } from '../state/AppState';
 
-function NavButton({ icon: Icon, label, badge, onClick }: { icon: LucideIcon; label: string; badge?: number; onClick: () => void }) {
+function NavButton({ icon: Icon, label, badge, iconOnly, onClick }: {
+  icon: LucideIcon; label: string; badge?: number; iconOnly?: boolean; onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -11,7 +14,7 @@ function NavButton({ icon: Icon, label, badge, onClick }: { icon: LucideIcon; la
       onClick={onClick}
     >
       <Icon aria-hidden className="size-4" />
-      <span className="hidden md:inline">{label}</span>
+      {!iconOnly && <span className="hidden md:inline">{label}</span>}
       {Boolean(badge) && <span className="rounded-md bg-brand-100 px-1.5 text-xs font-semibold leading-5 text-brand-800">{badge}</span>}
     </button>
   );
@@ -21,6 +24,7 @@ export function Header({ onHome, onNew, onDrafts, onSettings }: {
   onHome: () => void; onNew: () => void; onDrafts: () => void; onSettings: () => void;
 }) {
   const { drafts } = useApp();
+  const [theme, toggleTheme] = useTheme();
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface">
       <div className="mx-auto flex h-14 max-w-[88rem] items-center justify-between gap-3 px-4 sm:px-6">
@@ -32,6 +36,7 @@ export function Header({ onHome, onNew, onDrafts, onSettings }: {
           <NavButton icon={FilePlus2} label="New Quotation" onClick={onNew} />
           <NavButton icon={FolderOpen} label="Saved Drafts" badge={drafts.length} onClick={onDrafts} />
           <NavButton icon={SettingsIcon} label="Settings" onClick={onSettings} />
+          <NavButton icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Light Mode' : 'Dark Mode'} iconOnly onClick={toggleTheme} />
         </nav>
       </div>
     </header>

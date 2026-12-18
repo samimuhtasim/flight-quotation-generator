@@ -18,6 +18,11 @@
   --color-brand-600: #1a5fd0;
   --color-brand-700: #124cae;
   --color-brand-800: #0f3d8c;
+  /* Fills behind white text: the hover of a main button, a red button, a message bar. */
+  --color-brand-hover: #124cae;
+  --color-danger-strong: #b02a20;
+  --color-danger-hover: #8f2019;
+  --color-toast: #10213f;
 
   --color-caution: #855000;
   --color-caution-soft: #fff5e0;
@@ -31,6 +36,43 @@
 
   --radius-card: 14px;
   --radius-control: 9px;
+}
+
+/*
+ * Dark mode. The same names with dark values, so every part of the app follows.
+ * Text colours get lighter, fills get darker, and fills behind white text stay strong.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-page: #0b1220;
+  --color-surface: #131d2f;
+  --color-sunken: #0f1828;
+  --color-ink: #e4ebf5;
+  --color-muted: #9eaec6;
+  --color-line: #243249;
+  --color-line-strong: #3a4c68;
+
+  --color-brand-50: #16284a;
+  --color-brand-100: #1d3560;
+  --color-brand-200: #2c4f86;
+  --color-brand-600: #3b7ae8;
+  --color-brand-700: #8db8ff;
+  --color-brand-800: #d3e3ff;
+  --color-brand-hover: #2a64cc;
+  --color-danger-strong: #c4382d;
+  --color-danger-hover: #a52d24;
+  --color-toast: #2a3a57;
+
+  --color-caution: #f2c063;
+  --color-caution-soft: #2d230f;
+  --color-caution-line: #6e5420;
+  --color-danger: #ff9a90;
+  --color-danger-soft: #34191a;
+  --color-danger-line: #7d3a35;
+  --color-good: #6fd99b;
+  --color-good-soft: #10291c;
+  --color-good-line: #2b6a47;
 }
 
 @layer base {
@@ -71,7 +113,7 @@
   .field {
     @apply h-10 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-[15px] text-ink;
     @apply transition-colors hover:border-muted;
-    @apply placeholder:text-[#76859d] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted;
+    @apply placeholder:text-[#7d8ca3] disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted;
   }
 
   .field:focus {

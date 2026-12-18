@@ -28,7 +28,7 @@ export function Toasts() {
       {toasts.map((toast) => {
         const Icon = ICONS[toast.tone];
         return (
-          <div key={toast.id} className={`flex items-center gap-3 rounded-xl py-2.5 pl-4 pr-2 text-white shadow-lg shadow-ink/20 ${toast.tone === 'error' ? 'bg-danger' : 'bg-ink'}`}>
+          <div key={toast.id} className={`flex items-center gap-3 rounded-xl py-2.5 pl-4 pr-2 text-white shadow-lg shadow-ink/20 ${toast.tone === 'error' ? 'bg-danger-strong' : 'bg-toast'}`}>
             <Icon aria-hidden className="size-4 shrink-0" />
             <p className="min-w-0 text-sm">{toast.message}</p>
             {toast.action && (
