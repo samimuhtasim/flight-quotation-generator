@@ -1,0 +1,191 @@
+{
+  "format": "flight-quotation-draft",
+  "version": 1,
+  "id": "draft_sample",
+  "name": "Sample family trip to Sydney",
+  "createdAt": "2026-12-16T06:00:00.000Z",
+  "updatedAt": "2026-12-16T06:00:00.000Z",
+  "quotation": {
+    "tripType": "round-trip",
+    "airlines": [
+      "Malaysia Airlines"
+    ],
+    "cabinClass": "Economy",
+    "routeHeadingOverride": "",
+    "segments": [
+      {
+        "id": "seg_sample_1",
+        "direction": "departure",
+        "airline": "Malaysia Airlines",
+        "flightNumber": "MH 197",
+        "originCity": "Dhaka",
+        "originCode": "DAC",
+        "destinationCity": "Kuala Lumpur",
+        "destinationCode": "KUL",
+        "departureDate": "2027-02-01",
+        "departureTime": "22:55",
+        "arrivalDate": "2027-02-02",
+        "arrivalTime": "04:55",
+        "departureTerminal": "",
+        "arrivalTerminal": "",
+        "journeyStart": "auto"
+      },
+      {
+        "id": "seg_sample_2",
+        "direction": "departure",
+        "airline": "Malaysia Airlines",
+        "flightNumber": "MH 141",
+        "originCity": "Kuala Lumpur",
+        "originCode": "KUL",
+        "destinationCity": "Sydney",
+        "destinationCode": "SYD",
+        "departureDate": "2027-02-02",
+        "departureTime": "09:30",
+        "arrivalDate": "2027-02-02",
+        "arrivalTime": "20:40",
+        "departureTerminal": "",
+        "arrivalTerminal": "",
+        "journeyStart": "auto"
+      },
+      {
+        "id": "seg_sample_3",
+        "direction": "return",
+        "airline": "Malaysia Airlines",
+        "flightNumber": "MH 122",
+        "originCity": "Sydney",
+        "originCode": "SYD",
+        "destinationCity": "Kuala Lumpur",
+        "destinationCode": "KUL",
+        "departureDate": "2027-02-17",
+        "departureTime": "13:20",
+        "arrivalDate": "2027-02-17",
+        "arrivalTime": "18:55",
+        "departureTerminal": "",
+        "arrivalTerminal": "",
+        "journeyStart": "auto"
+      },
+      {
+        "id": "seg_sample_4",
+        "direction": "return",
+        "airline": "Malaysia Airlines",
+        "flightNumber": "MH 196",
+        "originCity": "Kuala Lumpur",
+        "originCode": "KUL",
+        "destinationCity": "Dhaka",
+        "destinationCode": "DAC",
+        "departureDate": "2027-02-17",
+        "departureTime": "19:50",
+        "arrivalDate": "2027-02-17",
+        "arrivalTime": "21:55",
+        "departureTerminal": "",
+        "arrivalTerminal": "",
+        "journeyStart": "auto"
+      }
+    ],
+    "passengers": {
+      "adults": 2,
+      "children": 1,
+      "infants": 0,
+      "extraGroups": [],
+      "descriptionOverride": "",
+      "infantsPayFare": false,
+      "farePayingOverride": null
+    },
+    "baggage": {
+      "sameBothWays": true,
+      "departure": {
+        "cabin": {
+          "weightKg": 7,
+          "pieces": 1,
+          "perPassenger": true
+        },
+        "checked": {
+          "weightKg": 30,
+          "pieces": null,
+          "perPassenger": true
+        }
+      },
+      "return": {
+        "cabin": {
+          "weightKg": 7,
+          "pieces": 1,
+          "perPassenger": true
+        },
+        "checked": {
+          "weightKg": 30,
+          "pieces": null,
+          "perPassenger": true
+        }
+      }
+    },
+    "fares": [
+      {
+        "id": "fare_sample_1",
+        "label": "",
+        "currency": "BDT",
+        "regularTotal": 345000,
+        "discountedTotal": 328500,
+        "regularPerPassengerOverride": null,
+        "discountedPerPassengerOverride": null,
+        "paymentDescription": "Cash / NPSB Bank Transfer",
+        "conditions": ""
+      }
+    ],
+    "conditions": [
+      {
+        "id": "nonrefundable",
+        "enabled": true,
+        "text": "Nonrefundable."
+      },
+      {
+        "id": "nonchangeable",
+        "enabled": false,
+        "text": "Non changeable."
+      },
+      {
+        "id": "refundable",
+        "enabled": false,
+        "text": "Refundable subject to airline rules."
+      },
+      {
+        "id": "changeable",
+        "enabled": true,
+        "text": "Changeable subject to airline rules."
+      },
+      {
+        "id": "fareValidity",
+        "enabled": false,
+        "text": ""
+      },
+      {
+        "id": "studentFare",
+        "enabled": false,
+        "text": "This fare is for eligible students only."
+      },
+      {
+        "id": "usPreclearance",
+        "enabled": false,
+        "text": "This itinerary is eligible for US Preclearance."
+      },
+      {
+        "id": "specialBaggage",
+        "enabled": false,
+        "text": ""
+      },
+      {
+        "id": "availability",
+        "enabled": true,
+        "text": "The price shown here is the current price and can change at any moment due to availability from the airlines."
+      }
+    ],
+    "customNotes": [],
+    "output": {
+      "showFlightNumbers": false,
+      "showTerminals": false,
+      "showYear": false,
+      "checkedBaggageFirst": false
+    }
+  },
+  "ocr": null,
+  "corrections": []
+}

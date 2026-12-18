@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.DS_Store
+# Copied from node_modules by scripts/copy-ocr-assets.mjs
+public/ocr
+# Settings for one computer only
+.claude/launch.json
+.claude/settings.local.json
