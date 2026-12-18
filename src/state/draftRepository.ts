@@ -16,7 +16,7 @@ export interface DraftRepository {
 
 export class StorageFullError extends Error {
   constructor() {
-    super('This browser has no space left for drafts. Export and delete some older drafts, then save again.');
+    super('There is no room left for drafts. Use Save to File on older drafts, delete them, then save again.');
     this.name = 'StorageFullError';
   }
 }

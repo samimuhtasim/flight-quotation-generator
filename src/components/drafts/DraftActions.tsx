@@ -93,12 +93,12 @@ export function DraftActionsProvider({ children }: { children: ReactNode }) {
       }
       if (!(await guard())) return false;
       app.openDraft(result.draft, false);
-      app.notify('success', `Imported "${result.draft.name}". Save it to keep it in this browser.`);
+      app.notify('success', `Opened "${result.draft.name}". Save it as a draft to keep it here.`);
       return true;
     },
     exportDraft: (draft) => {
       downloadText(draftToText(draft), fileName(draft.name, 'json'), 'application/json');
-      app.notify('success', 'Draft file downloaded. A colleague can open it with Import Draft.');
+      app.notify('success', 'File saved to your downloads. A colleague can open it with Open File.');
     },
     loadSample: async () => {
       if (!(await guard())) return false;
@@ -106,7 +106,7 @@ export function DraftActionsProvider({ children }: { children: ReactNode }) {
       app.openDraft({
         id: '', name: '', createdAt: now, updatedAt: now, quotation: createSampleQuotation(new Date()), ocr: null, corrections: [],
       }, false);
-      app.notify('info', 'Sample quotation loaded.');
+      app.notify('info', 'Example quotation loaded.');
       return true;
     },
   };
@@ -126,7 +126,7 @@ export function DraftActionsProvider({ children }: { children: ReactNode }) {
         />
       )}
       {problems && (
-        <Dialog size="sm" title="This file cannot be imported" onClose={() => setProblems(null)} footer={<Button tone="primary" onClick={() => setProblems(null)}>Close</Button>}>
+        <Dialog size="sm" title="This file cannot be opened" onClose={() => setProblems(null)} footer={<Button tone="primary" onClick={() => setProblems(null)}>Close</Button>}>
           <ul className="list-disc space-y-1 pl-5">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
           <p className="mt-3 text-sm text-muted">Your open quotation was not changed.</p>
         </Dialog>

@@ -16,17 +16,20 @@ export interface ActiveSource {
 export const SourceContext = createContext<{ active: ActiveSource | null; show: (next: ActiveSource) => void }>({ active: null, show: () => undefined });
 
 const BADGES: Record<Confidence, { text: string; icon: typeof Check; style: string }> = {
-  high: { text: 'High confidence', icon: Check, style: 'text-good' },
-  review: { text: 'Needs review', icon: TriangleAlert, style: 'text-caution' },
-  missing: { text: 'Not detected', icon: CircleDashed, style: 'text-muted' },
+  high: { text: 'Looks right', icon: Check, style: 'text-good' },
+  review: { text: 'Please check', icon: TriangleAlert, style: 'text-caution' },
+  missing: { text: 'Not found', icon: CircleDashed, style: 'text-muted' },
 };
 
+/** Only "Please check" is spelled out. A value that looks right gets a tick, and an empty one nothing. */
 export function ConfidenceBadge({ confidence, compact }: { confidence: Confidence; compact?: boolean }) {
   const { text, icon: Icon, style } = BADGES[confidence];
+  if (confidence === 'missing' && compact !== false) return null;
+  const quiet = compact ?? confidence !== 'review';
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-medium ${style}`} title={text}>
       <Icon aria-hidden className="size-3.5" />
-      <span className={compact ? 'sr-only' : ''}>{text}</span>
+      <span className={quiet ? 'sr-only' : ''}>{text}</span>
     </span>
   );
 }

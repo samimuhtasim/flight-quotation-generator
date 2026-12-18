@@ -1,8 +1,9 @@
-import { ArrowDownToDot, CircleAlert, ListChecks } from 'lucide-react';
+import { ArrowDownToDot, CircleAlert, CircleCheck, ListChecks, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { conditionDefinition } from '../../lib/conditions';
 import { CURRENCIES } from '../../lib/currencyFormatter';
 import { createQuotation } from '../../lib/quotationFactory';
+import { formatQuotation } from '../../lib/quotationFormatter';
 import { applyReview, existingFlights, findOverwrites, SCALAR_FORM } from '../../ocr/applyReview';
 import { countFields, findBlockers, setScalar, updateCondition } from '../../ocr/reviewModel';
 import { useApp } from '../../state/AppState';
@@ -40,6 +41,20 @@ function ScalarFields({ keys, model, change, kind }: { keys: ScalarKey[]; model:
   ));
 }
 
+/** What the finished quotation will say, from these details alone. */
+function ResultPreview({ model }: { model: ReviewModel }) {
+  const { settings } = useApp();
+  const text = useMemo(
+    () => formatQuotation(applyReview(createQuotation(settings), model, { flights: 'replace', keep: new Set() }), 'none'),
+    [model, settings],
+  );
+  return (
+    <Section id="review-result" title="The quotation will say" hint="Passengers, baggage and fare can still be added on the form.">
+      <p className="whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{text}</p>
+    </Section>
+  );
+}
+
 export function OCRReview({ scan, model, onBack, onDone }: { scan: Scan; model: ReviewModel; onBack: () => void; onDone: () => void }) {
   const { quotation, settings, isEmpty, populateFromScan } = useApp();
   const [active, setActive] = useState<ActiveSource | null>(null);
@@ -49,6 +64,14 @@ export function OCRReview({ scan, model, onBack, onDone }: { scan: Scan; model: 
 
   const twoWay = model.segments.some((segment) => segment.direction === 'return');
   const blockers = [...findBlockers(model), ...(isEmpty ? [] : openQuestions(quotation, model, choices))];
+  const toCheck = countFields(model, 'review');
+  // Everything stays in view while something needs a look. Otherwise the details can wait.
+  const [showAll, setShowAll] = useState(() => toCheck > 0 || blockers.length > 0 || model.segments.length === 0);
+  const goToNext = () => {
+    setShowAll(true);
+    // Hidden fields cannot take focus, so wait until they are back on screen.
+    requestAnimationFrame(goToNextFlagged);
+  };
 
   const confirm = () => {
     if (isEmpty || choices.mode === 'new') {
@@ -67,79 +90,87 @@ export function OCRReview({ scan, model, onBack, onDone }: { scan: Scan; model: 
     <SourceContext.Provider value={context}>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-            {(['high', 'review', 'missing'] as const).map((confidence) => (
-              <span key={confidence} className="flex items-center gap-1.5"><ConfidenceBadge confidence={confidence} /> {countFields(model, confidence)}</span>
-            ))}
-            {countFields(model, 'review') > 0 && <Button size="sm" icon={ArrowDownToDot} onClick={goToNextFlagged}>Go to next flagged</Button>}
-          </div>
+          <Notice tone={toCheck > 0 ? 'caution' : 'good'} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2 font-medium">
+              {toCheck > 0 ? <TriangleAlert aria-hidden className="size-4" /> : <CircleCheck aria-hidden className="size-4" />}
+              {toCheck > 0 ? `${toCheck} ${toCheck === 1 ? 'thing' : 'things'} to check, marked Please check.` : 'Everything that was found looks right.'}
+            </span>
+            <span className="flex flex-wrap gap-1.5">
+              {toCheck > 0 && <Button size="sm" icon={ArrowDownToDot} onClick={goToNext}>Go to the next one</Button>}
+              <Button size="sm" tone="quiet" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide details' : 'Show all details'}</Button>
+            </span>
+          </Notice>
           {model.notes.map((note) => <Notice key={note} tone="caution">{note}</Notice>)}
 
-          <ReviewFlights model={model} change={change} />
+          <ResultPreview model={model} />
 
-          <Section id="review-passengers" title="Passenger Information">
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <ScalarFields keys={['adults', 'children', 'infants', 'cabinClass']} model={model} change={change} kind={(key) => (key === 'cabinClass' ? { options: options(CABIN_CLASSES) } : 'number')} />
-            </div>
-          </Section>
+          <div hidden={!showAll} className="space-y-5">
+            <ReviewFlights model={model} change={change} />
 
-          <Section id="review-baggage" title="Baggage Information" hint="Pieces and weight are kept apart. With both, the weight is for each piece.">
-            <div className="space-y-5">
-              {(twoWay ? ['departure', 'return'] as const : ['departure'] as const).map((direction) => (
-                <fieldset key={direction} className="min-w-0">
-                  <legend className="mb-2 text-sm font-semibold">{twoWay ? (direction === 'departure' ? 'Departure Flight' : 'Return Flight') : 'Allowance'}</legend>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <ScalarFields
-                      keys={[`${direction}CabinPieces`, `${direction}CabinWeight`, `${direction}CheckedPieces`, `${direction}CheckedWeight`]}
-                      model={model}
-                      change={change}
-                      kind={() => 'number'}
-                    />
-                  </div>
-                </fieldset>
-              ))}
-              <div className="max-w-64"><ScalarFields keys={['baggagePerPassenger']} model={model} change={change} kind={() => yesNo} /></div>
-            </div>
-          </Section>
+            <Section id="review-passengers" title="Passenger Information">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <ScalarFields keys={['adults', 'children', 'infants', 'cabinClass']} model={model} change={change} kind={(key) => (key === 'cabinClass' ? { options: options(CABIN_CLASSES) } : 'number')} />
+              </div>
+            </Section>
 
-          <Section id="review-fare" title="Fare Information">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ScalarFields keys={['regularTotal', 'discountedTotal', 'regularPerPassenger', 'discountedPerPassenger']} model={model} change={change} kind={() => 'amount'} />
-              <ScalarFields keys={['currency']} model={model} change={change} kind={() => ({ options: options(CURRENCIES) })} />
-            </div>
-          </Section>
-
-          <Section id="review-conditions" title="Additional Conditions">
-            {model.conditions.length === 0 && <p className="text-muted">No conditions were found.</p>}
-            <ul className="space-y-4">
-              {model.conditions.map((condition) => {
-                const label = condition.conditionId === 'custom' ? 'Note' : conditionDefinition(condition.conditionId).label;
-                return (
-                  <li key={condition.id}>
-                    <div className="flex items-start justify-between gap-3">
-                      <Checkbox checked={condition.include} onChange={(include) => change((current) => updateCondition(current, condition.id, { include }))}>{label}</Checkbox>
-                      <ConfidenceBadge confidence={condition.confidence} />
+            <Section id="review-baggage" title="Baggage Information" hint="Pieces and weight are kept apart. With both, the weight is for each piece.">
+              <div className="space-y-5">
+                {(twoWay ? ['departure', 'return'] as const : ['departure'] as const).map((direction) => (
+                  <fieldset key={direction} className="min-w-0">
+                    <legend className="mb-2 text-sm font-semibold">{twoWay ? (direction === 'departure' ? 'Departure Flight' : 'Return Flight') : 'Allowance'}</legend>
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                      <ScalarFields
+                        keys={[`${direction}CabinPieces`, `${direction}CabinWeight`, `${direction}CheckedPieces`, `${direction}CheckedWeight`]}
+                        model={model}
+                        change={change}
+                        kind={() => 'number'}
+                      />
                     </div>
-                    <textarea
-                      rows={condition.text.length > 90 ? 2 : 1}
-                      aria-label={`Text for ${label}`}
-                      className="field mt-1.5"
-                      disabled={!condition.include}
-                      value={condition.text}
-                      onFocus={() => setActive({ fieldId: condition.id, label, source: condition.source })}
-                      onChange={(event) => change((current) => updateCondition(current, condition.id, { text: event.target.value }))}
-                    />
-                    <p className="mt-1 text-[13px] text-muted [overflow-wrap:anywhere]">
-                      Read from{' '}
-                      <button type="button" className="font-medium text-brand-700 underline underline-offset-2" onClick={() => setActive({ fieldId: condition.id, label, source: condition.source })}>
-                        {condition.source.imageName}
-                      </button>: "{condition.source.text}"
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
+                  </fieldset>
+                ))}
+                <div className="max-w-64"><ScalarFields keys={['baggagePerPassenger']} model={model} change={change} kind={() => yesNo} /></div>
+              </div>
+            </Section>
+
+            <Section id="review-fare" title="Fare Information">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ScalarFields keys={['regularTotal', 'discountedTotal', 'regularPerPassenger', 'discountedPerPassenger']} model={model} change={change} kind={() => 'amount'} />
+                <ScalarFields keys={['currency']} model={model} change={change} kind={() => ({ options: options(CURRENCIES) })} />
+              </div>
+            </Section>
+
+            <Section id="review-conditions" title="Additional Conditions">
+              {model.conditions.length === 0 && <p className="text-muted">No conditions were found.</p>}
+              <ul className="space-y-4">
+                {model.conditions.map((condition) => {
+                  const label = condition.conditionId === 'custom' ? 'Note' : conditionDefinition(condition.conditionId).label;
+                  return (
+                    <li key={condition.id}>
+                      <div className="flex items-start justify-between gap-3">
+                        <Checkbox checked={condition.include} onChange={(include) => change((current) => updateCondition(current, condition.id, { include }))}>{label}</Checkbox>
+                        <ConfidenceBadge confidence={condition.confidence} />
+                      </div>
+                      <textarea
+                        rows={condition.text.length > 90 ? 2 : 1}
+                        aria-label={`Text for ${label}`}
+                        className="field mt-1.5"
+                        disabled={!condition.include}
+                        value={condition.text}
+                        onFocus={() => setActive({ fieldId: condition.id, label, source: condition.source })}
+                        onChange={(event) => change((current) => updateCondition(current, condition.id, { text: event.target.value }))}
+                      />
+                      <p className="mt-1 text-[13px] text-muted [overflow-wrap:anywhere]">
+                        Read from{' '}
+                        <button type="button" className="font-medium text-brand-700 underline underline-offset-2" onClick={() => setActive({ fieldId: condition.id, label, source: condition.source })}>
+                          {condition.source.imageName}
+                        </button>: "{condition.source.text}"
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+          </div>
 
           {!isEmpty && <ExistingFormChoices quotation={quotation} model={model} choices={choices} onChange={setChoices} />}
         </div>
@@ -154,8 +185,8 @@ export function OCRReview({ scan, model, onBack, onDone }: { scan: Scan; model: 
               </div>
             )}
             <div className="flex flex-col gap-2">
-              <Button tone="primary" icon={ListChecks} disabled={blockers.length > 0} onClick={confirm}>Confirm and Populate Quotation</Button>
-              <Button onClick={onBack}>Back to Screenshots</Button>
+              <Button tone="primary" icon={ListChecks} disabled={blockers.length > 0} onClick={confirm}>Confirm and Fill In Quotation</Button>
+              <Button onClick={onBack}>Back</Button>
             </div>
           </div>
         </aside>

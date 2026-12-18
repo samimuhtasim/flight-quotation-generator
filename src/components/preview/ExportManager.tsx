@@ -9,7 +9,7 @@ export function useCopyQuotation() {
   const { output, issues, notify, rememberNames } = useApp();
   return async () => {
     if (!(await copyText(output))) {
-      notify('error', 'This browser blocked copying. Select the text in the preview and copy it by hand.');
+      notify('error', 'Copying did not work here. Select the text in the preview and copy it by hand.');
       return;
     }
     rememberNames();
@@ -44,10 +44,10 @@ export function ExportManager() {
             notify('success', 'Text file downloaded.');
           }}
         >
-          Download TXT
+          Download as Text File
         </Button>
-        <Button size="sm" tone="quiet" icon={Download} disabled={isEmpty} onClick={() => exportDraft(currentDraft())}>Export Draft</Button>
-        <Button size="sm" tone="quiet" icon={FileUp} onClick={() => void importFile()}>Import Draft</Button>
+        <Button size="sm" tone="quiet" icon={Download} disabled={isEmpty} onClick={() => exportDraft(currentDraft())}>Save to File</Button>
+        <Button size="sm" tone="quiet" icon={FileUp} onClick={() => void importFile()}>Open File</Button>
         {draftId !== null && <Button size="sm" tone="quiet" icon={FileDown} onClick={saveAsNew}>Save as New</Button>}
         <Button size="sm" tone="quiet" icon={FilePlus2} onClick={() => void startNew()}>New Quotation</Button>
         <Button size="sm" tone="quiet" icon={Eraser} disabled={isEmpty} onClick={clearForm}>Clear Form</Button>

@@ -9,7 +9,7 @@ import { FlightSegmentCard } from './FlightSegmentCard';
 
 function cardTitle(segment: FlightSegment, index: number): string {
   const route = [originLabel(segment), destinationLabel(segment)];
-  return route.every(Boolean) ? `Segment ${index + 1}: ${route.join(' to ')}` : `Segment ${index + 1}`;
+  return route.every(Boolean) ? `Flight ${index + 1}: ${route.join(' to ')}` : `Flight ${index + 1}`;
 }
 
 function SegmentGroup({ heading, direction, segments, multiCity }: {
@@ -40,7 +40,7 @@ function SegmentGroup({ heading, direction, segments, multiCity }: {
           />
         ))}
       </ul>
-      <Button className={segments.length > 0 ? 'mt-3' : ''} icon={Plus} onClick={() => update(addSegment(direction))}>Add Flight Segment</Button>
+      <Button className={segments.length > 0 ? 'mt-3' : ''} icon={Plus} onClick={() => update(addSegment(direction))}>Add Flight</Button>
     </div>
   );
 }

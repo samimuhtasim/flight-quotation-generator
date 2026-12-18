@@ -1,6 +1,5 @@
 import { Copy, Eye, ScanText } from 'lucide-react';
 import { useApp } from '../state/AppState';
-import { useDraftActions } from './drafts/DraftActions';
 import { ScanSummary } from './ocr/ScanSummary';
 import { useCopyQuotation } from './preview/ExportManager';
 import { QuotationPreview } from './preview/QuotationPreview';
@@ -10,7 +9,7 @@ import { Button, Notice } from './ui/controls';
 function StatusLine() {
   const { draftId, draftName, isDirty, isEmpty } = useApp();
   if (draftId === null) {
-    return <p className="text-sm text-muted">{isEmpty ? 'Fill in the form, or start from screenshots.' : 'Not saved as a draft yet.'}</p>;
+    return <p className="text-sm text-muted">{isEmpty ? 'Fill in the form, or start from a screenshot or copied GDS text.' : 'Not saved as a draft yet.'}</p>;
   }
   return (
     <p className="truncate text-sm text-muted">
@@ -21,7 +20,6 @@ function StatusLine() {
 
 export function QuotationWorkspace({ onScan }: { onScan: () => void }) {
   const { isEmpty, recovery, restoreRecovery, discardRecovery } = useApp();
-  const { loadSample } = useDraftActions();
   const copy = useCopyQuotation();
   return (
     <>
@@ -32,10 +30,7 @@ export function QuotationWorkspace({ onScan }: { onScan: () => void }) {
               <h1 className="text-xl font-semibold">Flight quotation</h1>
               <StatusLine />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {isEmpty && <Button tone="quiet" onClick={() => void loadSample()}>Load Sample</Button>}
-              <Button tone="primary" icon={ScanText} className="tracking-wide" onClick={onScan}>SCAN ITINERARY</Button>
-            </div>
+            <Button tone="primary" icon={ScanText} onClick={onScan}>Scan or Paste Itinerary</Button>
           </div>
 
           {recovery && isEmpty && (

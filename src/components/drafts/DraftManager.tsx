@@ -38,7 +38,7 @@ export function DraftManager({ onClose, onOpened }: { onClose: () => void; onOpe
   const remove = async (draft: Draft) => {
     const answer = await ask({
       title: 'Delete this draft?',
-      message: `"${draft.name}" will be deleted from this browser. This cannot be undone.`,
+      message: `"${draft.name}" will be deleted from this computer. This cannot be undone.`,
       choices: [{ label: 'Delete draft', value: 'delete', tone: 'danger' }],
     });
     if (answer) await deleteDraft(draft);
@@ -48,7 +48,7 @@ export function DraftManager({ onClose, onOpened }: { onClose: () => void; onOpe
     <Dialog
       title="Saved drafts"
       onClose={onClose}
-      footer={<Button icon={FileUp} onClick={async () => { if (await importFile()) opened(); }}>Import Draft</Button>}
+      footer={<Button icon={FileUp} onClick={async () => { if (await importFile()) opened(); }}>Open File</Button>}
     >
       <Notice tone="info">
         Drafts are saved in this browser on this computer only. Colleagues using the same link do not see them.

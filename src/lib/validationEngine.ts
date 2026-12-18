@@ -134,15 +134,18 @@ export function validateQuotation(quotation: Quotation, output: string, today: s
   const payingCount = farePayingCount(passengers);
   quotation.fares.forEach((fare, index) => {
     const name = quotation.fares.length > 1 ? `${fare.label.trim() || `Option ${index + 1}`}: ` : '';
+    // "Option 2: no fare added yet." or, with one fare, "No fare added yet."
+    const say = (text: string) => (name ? `${name}${text}` : `${text[0].toUpperCase()}${text.slice(1)}`);
     const { regularTotal: regular, discountedTotal: discounted } = fare;
     if (regular === null && discounted === null) {
-      add('fare', `none-${index}`, 'warning', `${name}${name ? 'no' : 'No'} fare added yet.`);
+      add('fare', `none-${index}`, 'warning', say(fare.breakdown ? 'type the base fare and the tax.' : 'no fare added yet.'));
       return;
     }
     if (regular !== null && discounted !== null && discounted > regular) {
-      add('fare', `higher-${index}`, 'error', `${name}the discounted fare is higher than the regular fare.`);
+      // Worked out from base fare and tax, AIT can outweigh a small discount. That is the sheet's rule, not a typing mistake.
+      add('fare', `higher-${index}`, fare.breakdown ? 'warning' : 'error', say('the price after discount is higher than the price before discount.'));
     }
-    if (payingCount < 1) add('fare', `count-${index}`, 'warning', `${name}add passengers to show the fare per passenger.`);
+    if (payingCount < 1) add('fare', `count-${index}`, 'warning', say('add passengers to show the price per passenger.'));
     for (const [amount, manual, kind] of [
       [regular, fare.regularPerPassengerOverride, 'regular'],
       [discounted, fare.discountedPerPassengerOverride, 'discounted'],

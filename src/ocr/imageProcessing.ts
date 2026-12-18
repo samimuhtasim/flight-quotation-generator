@@ -28,7 +28,7 @@ function createCanvas(width: number, height: number): [HTMLCanvasElement, Canvas
   canvas.width = Math.max(1, Math.round(width));
   canvas.height = Math.max(1, Math.round(height));
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('This browser cannot prepare images for scanning.');
+  if (!context) throw new Error('Screenshots cannot be read in this browser. Use a current Chrome or Edge.');
   return [canvas, context];
 }
 

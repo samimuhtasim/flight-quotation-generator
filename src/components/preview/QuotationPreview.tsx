@@ -76,7 +76,7 @@ export function QuotationPreview() {
         <Segmented
           label="Preview"
           value={view}
-          options={[{ value: 'formatted', label: 'Formatted' }, { value: 'text', label: 'Exact text' }]}
+          options={[{ value: 'formatted', label: 'Preview' }, { value: 'text', label: 'Text to copy' }]}
           onChange={setView}
         />
       </header>

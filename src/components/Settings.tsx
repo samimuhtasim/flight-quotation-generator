@@ -1,12 +1,14 @@
 import { useApp } from '../state/AppState';
 import { CURRENCIES } from '../lib/currencyFormatter';
 import { DEFAULT_SETTINGS } from '../lib/quotationFactory';
+import { useDraftActions } from './drafts/DraftActions';
 import { BoldStyleControl } from './preview/BoldStyleControl';
 import { Button, Checkbox, Field, NumberInput, TextInput } from './ui/controls';
 import { Dialog } from './ui/Dialog';
 
 export function Settings({ onClose }: { onClose: () => void }) {
   const { settings, changeSettings, recents, clearRecents, notify } = useApp();
+  const { loadSample } = useDraftActions();
   const remembered = recents.airlines.length + recents.airports.length;
   return (
     <Dialog
@@ -22,7 +24,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       <div className="space-y-6">
         <section>
           <h3 className="mb-1 font-semibold">Bold text in quotations</h3>
-          <p className="mb-2 text-sm text-muted">Markdown uses two asterisks. WhatsApp turns text bold with one asterisk on each side.</p>
+          <p className="mb-2 text-sm text-muted">Pick where you paste quotations most. WhatsApp shows *text* in bold, most other apps show **text** in bold.</p>
           <BoldStyleControl />
         </section>
 
@@ -90,10 +92,16 @@ export function Settings({ onClose }: { onClose: () => void }) {
         </section>
 
         <section>
-          <h3 className="font-semibold">Where your data is kept</h3>
+          <h3 className="font-semibold">Try it out</h3>
+          <p className="mb-2 text-sm text-muted">Fills the form with an example trip, to see how everything works.</p>
+          <Button size="sm" onClick={async () => { if (await loadSample()) onClose(); }}>Load Example Quotation</Button>
+        </section>
+
+        <section>
+          <h3 className="font-semibold">Where your work is kept</h3>
           <p className="text-sm text-muted">
-            Everyone uses the same application, but drafts and settings stay in each person's own browser. Nothing is synced between computers.
-            Screenshots are read on this computer and are never uploaded. Clearing this browser's site data deletes your drafts, so export the ones you want to keep.
+            Drafts and settings stay on this computer, in this browser. Colleagues do not see them. Screenshots and pasted text never leave this computer.
+            Clearing the browser history can delete drafts, so use Save to File for the ones that matter.
           </p>
         </section>
       </div>

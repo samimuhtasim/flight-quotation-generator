@@ -257,7 +257,7 @@ export function readDraftText(text: string): DraftResult {
   try {
     return readDraft(JSON.parse(text.replace(/^﻿/, '')));
   } catch {
-    return { ok: false, problems: ['This file is not valid JSON.'] };
+    return { ok: false, problems: ['This is not a quotation file saved by this app.'] };
   }
 }
 

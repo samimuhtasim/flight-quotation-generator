@@ -4,17 +4,26 @@ import { listCorrections } from '../../ocr/applyReview';
 import { useApp } from '../../state/AppState';
 import { CATEGORY_LABELS } from '../../types/ocr';
 
+/** "2 screenshots and 1 pasted text". Pasted text is named that way when it is added. */
+function sources(names: string[]): string {
+  const texts = names.filter((name) => name.startsWith('Pasted text')).length;
+  const shots = names.length - texts;
+  return [
+    shots > 0 && `${shots} ${shots === 1 ? 'screenshot' : 'screenshots'}`,
+    texts > 0 && `${texts} pasted ${texts === 1 ? 'text' : 'texts'}`,
+  ].filter(Boolean).join(' and ');
+}
+
 /** Shown on the form after a scan: where the details came from and what changed since. */
 export function ScanSummary() {
   const { ocr, quotation } = useApp();
   const corrections = useMemo(() => (ocr ? listCorrections(ocr.populated, quotation) : []), [ocr, quotation]);
   if (!ocr) return null;
-  const count = ocr.images.length;
   return (
     <details className="rounded-card border border-line bg-surface px-4 py-3 sm:px-5">
       <summary className="text-sm">
         <ScanText aria-hidden className="mr-2 inline size-4 align-[-3px] text-brand-600" />
-        Filled in from {count} {count === 1 ? 'screenshot' : 'screenshots'}.{' '}
+        Filled in from {sources(ocr.images.map((image) => image.name))}.{' '}
         {corrections.length === 0 ? 'No changes since.' : `${corrections.length} ${corrections.length === 1 ? 'value' : 'values'} changed by hand since.`}
       </summary>
       <div className="mt-3 grid gap-4 text-sm md:grid-cols-2">
@@ -28,7 +37,7 @@ export function ScanSummary() {
           </ul>
         </div>
         <div className="min-w-0">
-          <h3 className="mb-1 font-semibold">Text read</h3>
+          <h3 className="mb-1 font-semibold">What was read</h3>
           <ul className="space-y-1">
             {ocr.images.map((image) => (
               <li key={image.id}>
