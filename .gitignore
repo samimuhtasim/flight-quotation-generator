@@ -4,6 +4,10 @@ dist
 .DS_Store
 # Copied from node_modules by scripts/copy-ocr-assets.mjs
 public/ocr
+# Spreadsheets never go in the repository: the commission list is published only locked
+*.xlsx
+*.xls
+*.csv
 # Settings for one computer only
 .claude/launch.json
 .claude/settings.local.json

@@ -13,19 +13,30 @@ export const TRIP_LABELS: Record<TripType, string> = {
   'open-jaw': 'Open Jaw',
 };
 
+/** What each trip type means, in the words of the trip itself. */
+export const TRIP_EXPLANATIONS: Record<TripType, string> = {
+  'one-way': 'One journey, no return. For example Dhaka to Dubai. Connecting flights are fine.',
+  'round-trip': 'There and back between the same two cities. For example Dhaka to Bangkok, then Bangkok to Dhaka.',
+  'multi-city': 'Three or more separate journeys. For example Dhaka to Dubai, Dubai to London, then London to Dhaka.',
+  'open-jaw': 'A return trip where the way back starts or ends somewhere else. For example Dhaka to London, then Manchester to Dhaka.',
+};
+
 export function TripConfiguration() {
   const { quotation, update } = useApp();
   const automatic = buildAutoRoute(quotation);
   return (
     <Section id="trip" title="Trip">
       <div className="space-y-4">
-        <Segmented
-          label="Trip type"
-          stacked
-          value={quotation.tripType}
-          options={(Object.keys(TRIP_LABELS) as TripType[]).map((value) => ({ value, label: TRIP_LABELS[value] }))}
-          onChange={(value) => update(setTripType(value))}
-        />
+        <div>
+          <Segmented
+            label="Trip type"
+            stacked
+            value={quotation.tripType}
+            options={(Object.keys(TRIP_LABELS) as TripType[]).map((value) => ({ value, label: TRIP_LABELS[value] }))}
+            onChange={(value) => update(setTripType(value))}
+          />
+          <p aria-live="polite" className="mt-1.5 text-sm text-muted">{TRIP_EXPLANATIONS[quotation.tripType]}</p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <AirlineSelector />
           <Field label="Cabin class">

@@ -1,7 +1,9 @@
 name: Test and build
 
+# main is tested by the publishing workflow, so this covers other branches and pull requests.
 on:
   push:
+    branches-ignore: [main]
   pull_request:
 
 permissions:

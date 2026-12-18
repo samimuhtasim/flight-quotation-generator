@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AIRPORTS } from '../src/data/airports';
 import { AIRLINES } from '../src/data/airlines';
 import { findAirport } from '../src/lib/airportLookup';
-import { createFare, createQuotation, createSegment } from '../src/lib/quotationFactory';
+import { createBreakdown, createFare, createQuotation, createSegment } from '../src/lib/quotationFactory';
 import { formatDuration, formatQuotation, transitLine } from '../src/lib/quotationFormatter';
 import { buildAutoRoute, buildRouteHeading } from '../src/lib/routeBuilder';
 import { findFormattingViolations } from '../src/lib/textRules';
@@ -10,10 +10,13 @@ import { formatTime12, parseTimeInput } from '../src/lib/timeFormatter';
 import { formatQuotationDate, ordinal } from '../src/lib/dateFormatter';
 import { formatMoney, parseAmount } from '../src/lib/currencyFormatter';
 import { formatBaggageItem } from '../src/lib/baggageFormatter';
-import { farePayingCount, payableAt, withBreakdown, workOutFare } from '../src/lib/fareCalculator';
+import { evaluateAmount, farePayingCount, farePrices } from '../src/lib/fareCalculator';
+import { tripAirline, tripDirection, workOutMargin, type CommissionList } from '../src/lib/commission';
+import { readCommissionSheet } from '../src/lib/commissionSheet';
+import { lock, unlock } from '../src/lib/lockbox';
 import { validateQuotation } from '../src/lib/validationEngine';
 import { createSampleQuotation } from '../src/data/sampleQuotation';
-import type { Direction, FareBreakdown, FlightSegment, Quotation } from '../src/types/quotation';
+import type { BaggageItem, Direction, FareBreakdown, FlightSegment, Quotation } from '../src/types/quotation';
 
 const TODAY = '2026-11-01';
 
@@ -134,7 +137,7 @@ Transit in Dubai for 1 hour 50 minutes
 21st December departure from Dubai at 04:30 AM - landing in Dhaka at 10:55 AM
 
 Baggage Allowance:
-* Checked baggage: 40Kg.
+* Checked baggage: 40Kg (no single piece over 30Kg).
 * Cabin baggage: 2 Pieces.
 
 BDT 643,433 (Before discount)
@@ -239,7 +242,7 @@ describe('passengers and fares', () => {
     expect(text(quotation)).toContain(`Economy Class
 BDT 100,001 (Before discount | BDT 50,001 per pax)
 BDT 95,000 (After discount | Cash / NPSB Bank Transfer | BDT 47,500 per pax)
-* Nonrefundable.
+* Non-refundable.
 
 Business Class
 BDT 250,000 (Cash / NPSB Bank Transfer | BDT 125,000 per pax)
@@ -270,6 +273,20 @@ describe('baggage', () => {
     expect(formatBaggageItem({ pieces: 2, weightKg: null, perPassenger: false })).toBe('2 Pieces');
   });
 
+  it('counts checked baggage by piece at 23Kg each, or by weight with a note above 30Kg', () => {
+    const checked = (values: Partial<BaggageItem>) => formatBaggageItem({ pieces: null, weightKg: null, perPassenger: true, ...values }, 'checked');
+    expect(checked({ pieces: 2 })).toBe('2 Pieces x 23Kg per passenger');
+    expect(checked({ pieces: 1, weightKg: 32, concept: 'piece' })).toBe('1 Piece x 32Kg per passenger');
+    expect(checked({ weightKg: 30 })).toBe('30Kg per passenger');
+    expect(checked({ weightKg: 40 })).toBe('40Kg per passenger (no single piece over 30Kg)');
+    expect(checked({ weightKg: 40, pieces: 2, concept: 'weight' })).toBe('40Kg per passenger (no single piece over 30Kg)');
+    expect(checked({ concept: 'piece' })).toBe('');
+
+    const quotation = oneWay();
+    quotation.baggage.departure.checked = { pieces: 1, weightKg: 32, perPassenger: true, concept: 'piece' };
+    expect(issues(quotation)).toContain('baggage-heavy-piece');
+  });
+
   it('separates different allowances and leaves the section out when empty', () => {
     const quotation = roundTrip();
     quotation.baggage = {
@@ -283,7 +300,7 @@ Departure Flight:
 * Checked baggage: 30Kg per passenger.
 Return Flight:
 * Cabin baggage: 7Kg per passenger.
-* Checked baggage: 40Kg per passenger.`);
+* Checked baggage: 40Kg per passenger (no single piece over 30Kg).`);
     const none = createQuotation().baggage;
     const without = { ...quotation, baggage: none };
     expect(text(without)).not.toMatch(/baggage/i);
@@ -414,32 +431,130 @@ describe('reference data', () => {
 });
 
 describe('fare from base fare and tax', () => {
-  // The worked example on the FlightCalc sheet.
-  const sheet: FareBreakdown = { baseFare: 43358, tax: 100156, discountPercent: 7, aitPercent: 0.3, markup: null, posChargePercent: null };
+  // The worked example on the FlightCalc sheet, for 2 passengers.
+  const fareWith = (values: Partial<FareBreakdown> = {}) =>
+    createFare(undefined, { breakdown: { ...createBreakdown(), baseFare: '43,358', tax: '100156', ...values } });
+  const prices = (values: Partial<FareBreakdown> = {}, paying = 2) => farePrices(fareWith(values), paying);
 
-  it('matches the FlightCalc sheet, including its table of discounts', () => {
-    expect(workOutFare(sheet, 7)).toEqual({ regular: 143514, discounted: 140909, net: 140909, margin: 0 });
-    expect([2, 3, 4, 5, 6, 7].map((percent) => payableAt(sheet, percent))).toEqual([143077, 142644, 142210, 141777, 141343, 140909]);
+  it('leaves AIT out of the price and rounds per passenger, with the total made from that', () => {
+    expect(prices()).toMatchObject({ regular: 143514, regularEach: 71757, discounted: 140478, discountedEach: 70239 });
+    // 140,478.94 for 3 is 46,826.31 each, so 46,826 x 3.
+    expect(prices({}, 3)).toMatchObject({ regular: 143514, discounted: 140478, discountedEach: 46826 });
+    expect(prices({ discountPercent: 5 })).toMatchObject({ discounted: 141346, discountedEach: 70673 });
+    expect(prices({ posChargePercent: 1 })).toMatchObject({ discounted: 141884, discountedEach: 70942 });
   });
 
-  it('prints the worked out prices, shared per passenger', () => {
+  it('prints the worked out prices', () => {
     const quotation = oneWay();
-    quotation.fares = [withBreakdown(createFare(), sheet, 7)];
-    expect(text(quotation)).toContain('BDT 143,514 (Before discount | BDT 71,757 per pax)\nBDT 140,909 (After discount | Cash / NPSB Bank Transfer | BDT 70,455 per pax)');
+    quotation.fares = [fareWith()];
+    expect(text(quotation)).toContain('BDT 143,514 (Before discount | BDT 71,757 per pax)\nBDT 140,478 (After discount | Cash / NPSB Bank Transfer | BDT 70,239 per pax)');
+    expect(text(quotation)).not.toMatch(/margin|supplier|commission|AIT/i);
   });
 
-  it('adds markup and the card charge, and measures the margin against the net price', () => {
-    expect(workOutFare({ ...sheet, discountPercent: 5, markup: 500 }, 7)).toEqual({ regular: 143514, discounted: 142277, net: 140909, margin: 1368 });
-    expect(payableAt({ ...sheet, posChargePercent: 1 }, 7)).toBe(142319);
+  it('reads amounts like a spreadsheet cell, as totals or per passenger', () => {
+    expect(['43358', '43,358', '=21679*2', '21,679 x 2', '(21000+679)*2', 'BDT 43,358', '1,38,988', ' 100 / 4 '].map(evaluateAmount))
+      .toEqual([43358, 43358, 43358, 43358, 43358, 43358, 138988, 25]);
+    expect(['', 'abc', '2**3', '5/0', '-5', '43358)', 'alert(1)', '1e9'].map(evaluateAmount)).toEqual([null, null, null, null, null, null, null, null]);
+    expect(prices({ baseFare: '21679', tax: '50078', amountsAre: 'each' })).toMatchObject({ regular: 143514, discounted: 140478 });
+    expect(prices({ baseFare: '21679', tax: '50078', amountsAre: 'each' }, 0)).toMatchObject({ regular: null, discounted: null });
+    expect(prices({ tax: '' })).toMatchObject({ regular: null, discounted: null });
   });
 
-  it('waits for both base fare and tax', () => {
-    const fare = withBreakdown(createFare(), { ...sheet, tax: null }, 7);
-    expect([fare.regularTotal, fare.discountedTotal]).toEqual([null, null]);
+  it('says when a sum cannot be read', () => {
+    const quotation = oneWay();
+    quotation.fares = [fareWith({ baseFare: '43358+' })];
+    expect(issues(quotation)).toContain('fare-sum-0');
   });
 
-  it('starts new fares on the calculator and keeps typed prices typed', () => {
-    expect(createFare().breakdown).toMatchObject({ discountPercent: 7, aitPercent: 0.3, baseFare: null });
+  it('starts new fares on the calculator, keeps typed prices typed, and opens older drafts', () => {
+    expect(createFare().breakdown).toMatchObject({ discountPercent: 7, baseFare: '', amountsAre: 'total' });
     expect(createSampleQuotation(new Date(2026, 10, 1)).fares[0].breakdown).toBeNull();
+    const typed = oneWay();
+    typed.fares = [createFare(undefined, { breakdown: null, regularTotal: 140909.48, discountedTotal: null })];
+    expect(text(typed)).toContain('BDT 140,909 (Cash / NPSB Bank Transfer | BDT 70,455 per pax)');
   });
+});
+
+describe('commission and margin', () => {
+  const rate = (percent: number | null, note = '') => ({ percent, note });
+  const all = (percent: number | null) => ({ inbound: rate(percent), outbound: rate(percent), soto: rate(percent) });
+  const list: CommissionList = {
+    source: 'Test list',
+    rows: [
+      { airline: 'Q1', active: true, flightType: 'International', commission: all(7), markup: all(0) },
+      { airline: 'Q2', active: true, flightType: 'International', commission: all(0), markup: all(12) },
+      { airline: 'Q3', active: true, flightType: 'International', commission: { inbound: rate(null), outbound: rate(7), soto: rate(null) }, markup: all(0) },
+      { airline: 'Q4', active: true, flightType: 'International', commission: { inbound: rate(0), outbound: rate(7, 'Except infant'), soto: rate(0) }, markup: all(0) },
+      { airline: 'Q5', active: false, flightType: 'International', commission: all(0), markup: all(10) },
+    ],
+  };
+  const trip = (flight: string, ...route: string[]) => route.slice(0, -1).map((from, index) =>
+    createSegment('departure', { flightNumber: `${flight} ${100 + index}`, originCode: from, destinationCode: route[index + 1] }));
+  const margin = (segments: FlightSegment[], values: Partial<FareBreakdown>, paying = 2) => workOutMargin(
+    createFare(undefined, { breakdown: { ...createBreakdown(), baseFare: '43358', tax: '100156', ...values } }),
+    { segments, airlines: [] }, list, paying,
+  );
+
+  it('finds the airline and the direction from the flights', () => {
+    expect(tripAirline({ segments: trip('ET', 'DAC', 'ADD'), airlines: [] })).toBe('ET');
+    expect(tripAirline({ segments: [createSegment('departure', { airline: 'Emirates' })], airlines: [] })).toBe('EK');
+    expect(tripDirection(trip('ET', 'DAC', 'ADD', 'NBO'))).toBe('outbound');
+    expect(tripDirection(trip('ET', 'NBO', 'ADD', 'DAC', 'ADD', 'NBO'))).toBe('inbound');
+    expect(tripDirection(trip('EK', 'DXB', 'LHR'))).toBe('soto');
+    expect(tripDirection([createSegment('departure')])).toBeNull();
+  });
+
+  it('works out supplier payable and margin with AIT on base after commission plus tax', () => {
+    // Commission 3,035.06; AIT 0.3% of 140,478.94 is 421.44; supplier payable 140,900.
+    expect(margin(trip('Q1', 'DAC', 'ADD'), {})).toMatchObject({
+      direction: 'outbound', commissionPercent: 7, commission: 3035, ait: 421, supplierPayable: 140900, quoted: 140478, margin: -422,
+    });
+    expect(margin(trip('Q1', 'DAC', 'ADD'), { discountPercent: 5 })).toMatchObject({ quoted: 141346, margin: 446 });
+    // A commission typed in the fare box wins over the list.
+    expect(margin(trip('Q1', 'DAC', 'ADD'), { commission: { airline: null, direction: null, percent: 9, source: null } }))
+      .toMatchObject({ commissionPercent: 9, supplierPayable: 140031 });
+  });
+
+  it('takes the website markup out of GoZayaan fares, and asks where the fare is from', () => {
+    const websiteFare = (source: 'gds' | 'gozayaan' | null, base: string) => margin(trip('Q2', 'DAC', 'CCU'), {
+      baseFare: base, tax: '5000', discountPercent: 0, commission: { airline: null, direction: null, percent: null, source },
+    }, 1);
+    expect(websiteFare(null, '11200')).toMatchObject({ needsSource: true, markupPercent: 12 });
+    expect(websiteFare('gozayaan', '11200')).toMatchObject({ airlineBase: 10000, ait: 45, supplierPayable: 15045, quoted: 16200, margin: 1155 });
+    expect(websiteFare('gds', '10000')).toMatchObject({ airlineBase: 10000, supplierPayable: 15045, quoted: 15000, margin: -45 });
+  });
+
+  it('explains gaps and exceptions in the list', () => {
+    expect(margin(trip('Q3', 'JED', 'DAC'), {})?.notes).toEqual(['The list shows no Inbound commission for Q3, so 0% is used.']);
+    expect(margin(trip('Q4', 'DAC', 'PVG'), {})?.notes).toEqual(['The list says: 7% Except infant.']);
+    expect(margin(trip('Q5', 'DAC', 'AMM'), {})?.notes).toContain('Q5 is marked Deactive in the commission list.');
+    expect(margin(trip('QQ', 'DAC', 'DXB'), {})).toMatchObject({
+      airline: 'QQ', commissionPercent: 0, notes: ['QQ is not in the commission list. Type its commission.'],
+    });
+  });
+
+  it('reads the commission sheet by its headings', () => {
+    const sheet = readCommissionSheet([
+      ['AIRLINE COMMISSION AND MARKUP LIST'],
+      [],
+      ['Airline', 'Status', 'Flight Type', 'Commission - Inbound', 'Commission - Outbound', 'Commission - SOTO', 'Markup - Inbound', 'Markup - Outbound', 'Markup - SOTO'],
+      ['Q4', 'Active', 'International', '0%', '7% (Except infant)', '0%', '0%', '0%', '0%'],
+      ['Q3', 'Active', 'International', '-', 0.07, '-', '0%', '0%', '0%'],
+      ['Q5', 'Deactive', 'International', '0%', '0%', '0%', '10%', '10%', '10%'],
+    ]);
+    expect(sheet.rows.map((row) => [row.airline, row.active, row.commission.outbound, row.commission.inbound.percent, row.markup.soto.percent])).toEqual([
+      ['Q4', true, { percent: 7, note: 'Except infant' }, 0, 0],
+      ['Q3', true, { percent: 7, note: '' }, null, 0],
+      ['Q5', false, { percent: 0, note: '' }, 0, 10],
+    ]);
+    expect(() => readCommissionSheet([['Nothing here']])).toThrow(/Airline/);
+  });
+
+  it('locks a list so only the right password opens it', async () => {
+    const locked = await lock(list, 'test password only');
+    // Locked text has no spaces, so a phrase from the list can only appear if it leaked.
+    expect(JSON.stringify(locked)).not.toContain('Except infant');
+    expect(await unlock(locked, 'test password only')).toEqual(list);
+    expect(await unlock(locked, 'a different password')).toBeNull();
+  }, 30_000);
 });

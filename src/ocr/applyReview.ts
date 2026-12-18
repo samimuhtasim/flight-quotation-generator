@@ -5,7 +5,7 @@
  * Quotation, so everything after this point is identical to manual entry.
  */
 import { isAllowanceEmpty, sameAllowance } from '../lib/baggageFormatter';
-import { perPassengerFare } from '../lib/fareCalculator';
+import { fareHasContent, perPassengerFare } from '../lib/fareCalculator';
 import { createId, createSegment, isSegmentBlank } from '../lib/quotationFactory';
 import { splitJourneys } from '../lib/routeBuilder';
 import { hasContent } from '../lib/validationEngine';
@@ -41,19 +41,21 @@ const countField = (label: string, key: 'adults' | 'children' | 'infants'): Scal
   set: (quotation, value) => ({ ...quotation, passengers: { ...quotation.passengers, [key]: Number(value) } }),
 });
 
-const bagField = (label: string, direction: Direction, kind: 'cabin' | 'checked', key: keyof BaggageItem): ScalarBinding => ({
+const bagField = (label: string, direction: Direction, kind: 'cabin' | 'checked', key: 'weightKg' | 'pieces'): ScalarBinding => ({
   label,
   get: ({ baggage }) => baggage[baggage.sameBothWays ? 'departure' : direction][kind][key],
   set: (quotation, value) => {
     const { baggage } = quotation;
+    // A scanned allowance decides its own concept: pieces mean the piece concept, a weight alone the weight concept.
+    const { concept: _decidedByTheScan, ...item } = baggage[direction][kind];
     return {
       ...quotation,
-      baggage: { ...baggage, [direction]: { ...baggage[direction], [kind]: { ...baggage[direction][kind], [key]: value } } },
+      baggage: { ...baggage, [direction]: { ...baggage[direction], [kind]: { ...item, [key]: value } } },
     };
   },
 });
 
-const hasFare = (quotation: Quotation) => quotation.fares.some((fare) => fare.regularTotal !== null || fare.discountedTotal !== null);
+const hasFare = (quotation: Quotation) => quotation.fares.some(fareHasContent);
 const hasBaggage = ({ baggage }: Quotation) => !isAllowanceEmpty(baggage.departure) || !isAllowanceEmpty(baggage.return);
 
 export const SCALAR_FORM: Record<ScalarKey, ScalarBinding> = {

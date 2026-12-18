@@ -41,7 +41,10 @@ interface AppState {
   changeSettings: (values: Partial<AppSettings>) => void;
   recents: Recents;
   clearRecents: () => void;
+  /** The text that is copied and downloaded: the hand edited text when there is one. */
   output: string;
+  /** The text the form produces, before any hand editing. */
+  generated: string;
   issues: ValidationIssue[];
   draftId: string | null;
   draftName: string;
@@ -153,7 +156,8 @@ export function AppProvider({ children, repository }: { children: ReactNode; rep
     return () => window.removeEventListener('storage', onStorage);
   }, [refreshDrafts]);
 
-  const output = useMemo(() => formatQuotation(quotation, settings.boldStyle), [quotation, settings.boldStyle]);
+  const generated = useMemo(() => formatQuotation(quotation, settings.boldStyle), [quotation, settings.boldStyle]);
+  const output = quotation.customText?.text ?? generated;
   const issues = useMemo(() => validateQuotation(quotation, output, today()), [quotation, output]);
   const isEmpty = !hasContent(quotation);
   const stored = drafts.find((draft) => draft.id === workspace.draftId);
@@ -272,7 +276,7 @@ export function AppProvider({ children, repository }: { children: ReactNode; rep
       setRecents({ airlines: [], airports: [] });
       saveRecents({ airlines: [], airports: [] });
     },
-    output, issues,
+    output, generated, issues,
     draftId: workspace.draftId, draftName: workspace.draftName, suggestedName, ocr: workspace.ocr,
     isDirty, isEmpty, drafts, refreshDrafts, saveDraft,
     currentDraft: () => toDraft(workspace, workspace.draftName || suggestedName),

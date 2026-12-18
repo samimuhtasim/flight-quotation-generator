@@ -3,11 +3,11 @@
  * are gaps to know about, errors are details that contradict each other.
  */
 import type { FlightSegment, FormSection, Quotation, Severity, ValidationIssue } from '../types/quotation';
-import { isAllowanceEmpty } from './baggageFormatter';
+import { checkedConcept, isAllowanceEmpty, MAX_PIECE_KG } from './baggageFormatter';
 import { conditionDefinition } from './conditions';
 import { formatMoney } from './currencyFormatter';
 import { daysBetween, minutesBetween } from './dateFormatter';
-import { farePayingCount, perPassengerFare, totalPassengers } from './fareCalculator';
+import { evaluateAmount, fareHasContent, farePayingCount, farePrices, perPassengerFare, totalPassengers } from './fareCalculator';
 import { resolveAirlines } from './quotationFormatter';
 import { isSegmentBlank } from './quotationFactory';
 import { buildAutoRoute, destinationLabel, groupSegments, originLabel } from './routeBuilder';
@@ -15,7 +15,7 @@ import { findFormattingViolations, mentionsConnections } from './textRules';
 
 export function hasContent(quotation: Quotation): boolean {
   return quotation.segments.some((segment) => !isSegmentBlank(segment))
-    || quotation.fares.some((fare) => fare.regularTotal !== null || fare.discountedTotal !== null)
+    || quotation.fares.some(fareHasContent)
     || totalPassengers(quotation.passengers) > 0
     || quotation.airlines.length > 0
     || quotation.customNotes.some((note) => note.text.trim() !== '')
@@ -136,16 +136,26 @@ export function validateQuotation(quotation: Quotation, output: string, today: s
     const name = quotation.fares.length > 1 ? `${fare.label.trim() || `Option ${index + 1}`}: ` : '';
     // "Option 2: no fare added yet." or, with one fare, "No fare added yet."
     const say = (text: string) => (name ? `${name}${text}` : `${text[0].toUpperCase()}${text.slice(1)}`);
-    const { regularTotal: regular, discountedTotal: discounted } = fare;
+    const { regular, discounted } = farePrices(fare, payingCount);
+    if (fare.breakdown) {
+      const unreadable = ([['base fare', fare.breakdown.baseFare], ['tax', fare.breakdown.tax]] as const)
+        .filter(([, typed]) => typed.trim() !== '' && evaluateAmount(typed) === null).map(([what]) => what);
+      if (unreadable.length > 0) add('fare', `sum-${index}`, 'error', say(`the ${unreadable.join(' and the ')} is not a number or a sum.`));
+    }
     if (regular === null && discounted === null) {
-      add('fare', `none-${index}`, 'warning', say(fare.breakdown ? 'type the base fare and the tax.' : 'no fare added yet.'));
+      const perPerson = fare.breakdown?.amountsAre === 'each' && payingCount < 1;
+      add('fare', `none-${index}`, 'warning', say(perPerson
+        ? 'add passengers. The base fare and tax are per passenger.'
+        : fare.breakdown ? 'type the base fare and the tax.' : 'no fare added yet.'));
       return;
     }
     if (regular !== null && discounted !== null && discounted > regular) {
-      // Worked out from base fare and tax, AIT can outweigh a small discount. That is the sheet's rule, not a typing mistake.
+      // Worked out from base fare and tax, a card machine charge can outweigh a small discount.
       add('fare', `higher-${index}`, fare.breakdown ? 'warning' : 'error', say('the price after discount is higher than the price before discount.'));
     }
     if (payingCount < 1) add('fare', `count-${index}`, 'warning', say('add passengers to show the price per passenger.'));
+    // Worked out prices are shared out by the app, so only hand typed ones can disagree.
+    if (fare.breakdown) return;
     for (const [amount, manual, kind] of [
       [regular, fare.regularPerPassengerOverride, 'regular'],
       [discounted, fare.discountedPerPassengerOverride, 'discounted'],
@@ -167,10 +177,15 @@ export function validateQuotation(quotation: Quotation, output: string, today: s
   } else if (twoWay && !baggage.sameBothWays && noDeparture !== noReturn) {
     add('baggage', 'one-way-only', 'warning', `No baggage allowance for the ${noReturn ? 'return' : 'departure'} flight.`);
   }
+  const heavy = (twoWay && !baggage.sameBothWays ? ['departure', 'return'] as const : ['departure'] as const).some((direction) => {
+    const { checked } = baggage[direction];
+    return checkedConcept(checked) === 'piece' && checked.weightKg !== null && checked.weightKg > MAX_PIECE_KG;
+  });
+  if (heavy) add('baggage', 'heavy-piece', 'error', `A checked piece is set above ${MAX_PIECE_KG}Kg. No single piece can weigh more than that.`);
 
   const enabled = (id: string) => quotation.conditions.some((condition) => condition.id === id && condition.enabled);
-  if (enabled('refundable') && enabled('nonrefundable')) add('conditions', 'refund', 'error', 'Both Refundable and Nonrefundable are selected.');
-  if (enabled('changeable') && enabled('nonchangeable')) add('conditions', 'change', 'error', 'Both Changeable and Non changeable are selected.');
+  if (enabled('refundable') && enabled('nonrefundable')) add('conditions', 'refund', 'error', 'Both Refundable and Non-refundable are selected.');
+  if (enabled('changeable') && enabled('nonchangeable')) add('conditions', 'change', 'error', 'Both Changeable and Non-changeable are selected.');
   for (const condition of quotation.conditions) {
     if (condition.enabled && !condition.text.trim()) {
       add('conditions', `empty-${condition.id}`, 'warning', `${conditionDefinition(condition.id).label} is selected but has no text.`);

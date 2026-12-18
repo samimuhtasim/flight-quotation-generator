@@ -10,13 +10,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   availabilityNoteOn: true,
   availabilityNoteText: DEFAULT_AVAILABILITY_NOTE,
   defaultDiscountPercent: 7,
-  netDiscountPercent: 7,
-  aitPercent: 0.3,
 };
 
 export function createBreakdown(settings: AppSettings = DEFAULT_SETTINGS): FareBreakdown {
   return {
-    baseFare: null, tax: null, discountPercent: settings.defaultDiscountPercent, aitPercent: settings.aitPercent, markup: null, posChargePercent: null,
+    baseFare: '',
+    tax: '',
+    amountsAre: 'total',
+    discountPercent: settings.defaultDiscountPercent,
+    posChargePercent: null,
+    commission: { airline: null, direction: null, percent: null, source: null },
   };
 }
 
@@ -64,7 +67,8 @@ export function createFare(settings: AppSettings = DEFAULT_SETTINGS, values: Par
     discountedPerPassengerOverride: null,
     paymentDescription: settings.defaultPaymentDescription,
     conditions: '',
-    breakdown: createBreakdown(settings),
+    // A fare made with prices already in it has typed prices. Otherwise it starts on the calculator.
+    breakdown: values.regularTotal != null || values.discountedTotal != null ? null : createBreakdown(settings),
     ...values,
   };
 }
@@ -90,6 +94,7 @@ export function createQuotation(settings: AppSettings = DEFAULT_SETTINGS): Quota
     conditions: createConditions(settings.availabilityNoteOn, settings.availabilityNoteText),
     customNotes: [],
     output: { showFlightNumbers: false, showTerminals: false, showYear: false, checkedBaggageFirst: false, showTransits: true },
+    customText: null,
   };
 }
 

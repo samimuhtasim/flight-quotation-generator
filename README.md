@@ -8,7 +8,7 @@ A browser app for travel sales teams. Type in a flight quotation or scan itinera
 
 ## Use it
 
-Once the app is online (see [Put it online for free](#put-it-online-for-free)), the team only needs the link. Nothing has to be installed. It works in any current Chrome, Edge, Firefox or Safari, on a computer or a phone.
+Open **https://samimuhtasim.github.io/flight-quotation-generator/**. Nothing has to be installed. It works in any current Chrome, Edge, Firefox or Safari, on a computer or a phone. The **Help** button in the app explains the steps.
 
 The steps below are only for running it on your own computer, to try changes before they go online.
 
@@ -25,8 +25,6 @@ node --version
 ```
 
 ### 2. Get the code (once)
-
-The repository is private, so you need a GitHub account that has been given access. Ask the owner to add you under **Settings > Collaborators**.
 
 With Git installed:
 
@@ -69,11 +67,34 @@ Open http://localhost:5173 in your browser. To stop the app, press `Ctrl+C` in t
 | `npm run build` | Checks types and writes the finished site to `dist` |
 | `npm run preview` | Serves `dist` locally |
 
-## Put it online for free
+## How it is online: GitHub Pages
 
-The app is a folder of static files with no server, so free static hosting is enough.
+The app is a folder of static files with no server, so free static hosting is enough. It is published by GitHub Pages from this public repository.
 
-### Recommended: Cloudflare Pages, connected to this repository
+- **Updating:** push to `main`. The **Deploy to GitHub Pages** workflow runs the tests, builds the app and publishes it, in about three minutes. If a test fails, nothing is published and the old version stays online.
+- **First set up:** in the repository **Settings > Pages**, the source is **GitHub Actions**.
+- **Search engines** are asked not to list the page. Anyone with the link can still open it.
+
+## The commission list
+
+The margin box in the fare section uses the airline commission and markup list. It is published **locked** in `src/data/commissions.locked.json`, encrypted with a team password, so the public site and this repository never show it. Without the password the file cannot be read.
+
+- **Opening it:** in the app, **Settings > Commission list**, type the team password. It stays open on that computer.
+- **Updating it** after the sheet changes: on a computer with Node.js 22.18 or newer, run this with the new Excel file, type the team password twice when asked, then commit and push the new `src/data/commissions.locked.json`:
+
+  ```powershell
+  node scripts/lock-commissions.mjs "C:\path\to\Airline_Commission_Markup.xlsx"
+  ```
+
+  The sheet needs the headings Airline, Status, Flight Type, Commission - Inbound, Commission - Outbound, Commission - SOTO, Markup - Inbound, Markup - Outbound and Markup - SOTO, in any order.
+- **Never commit the Excel file.** `.gitignore` keeps spreadsheets out of the repository.
+- **Changing the password:** lock the list again with the new password and push. Everyone then types the new one once.
+
+## Other free hosts
+
+The same build also runs on other hosts, should the team move.
+
+### Cloudflare Pages, connected to this repository
 
 Free, allows business use, has no bandwidth limit, and publishes a new version on its own every time `main` changes on GitHub.
 
@@ -104,7 +125,6 @@ Anyone with the link can open the app. It stores nothing on the server, so the l
 ### Other free options
 
 - **Netlify:** import the repository. `netlify.toml` holds the settings. The free plan has a monthly allowance of credits, and each production deploy uses part of it, so frequent updates can use it up. [Netlify Drop](https://app.netlify.com/drop) also takes a dragged `dist` folder with no GitHub connection.
-- **GitHub Pages:** free only when the repository is public, unless you pay for GitHub. In the repository settings, set Pages to use GitHub Actions, then run the **Deploy to GitHub Pages** workflow from the **Actions** tab.
 - **Vercel:** `vercel.json` holds the settings, but its free Hobby plan is for personal, non-commercial use only. A business tool needs the paid Pro plan.
 - **Any other host:** run `npm run build` and upload the contents of `dist`. Use HTTPS, because browsers only allow direct clipboard access on secure pages.
 
@@ -115,10 +135,16 @@ Asset paths are relative, so the same build works at the top of a domain or in a
 ## Using it
 
 - **Scan or Paste Itinerary** takes screenshots, text copied from a GDS or an airline site, or both. Ctrl+V works anywhere on that screen.
-- **Fare** works the prices out from the base fare and tax, as on the team's FlightCalc sheet. Pick the discount with the 2% to 7% buttons. Before discount is base fare plus tax. After discount is (base fare x (1 - discount) + markup + tax + 0.3% AIT on base fare and tax) x (1 + card machine charge). The margin over the net discount shows on the form, never in the quotation. **Type the prices** is there for prices worked out elsewhere.
+- **Fare** works the prices out from the base fare and tax, typed as totals or per passenger. A sum such as `21679*2+16259` works, like a spreadsheet cell. Pick the discount with the 2% to 7% buttons.
+  - Before discount is base fare plus tax.
+  - After discount is base fare x (1 - discount) + tax, plus any card machine charge. It is rounded to whole units per passenger, and the total is that price x passengers.
+  - **Type the prices** is there for prices worked out elsewhere.
+- **Margin** (for quotation sharers, once the commission list is open): supplier payable = (airline base fare - commission) + tax + AIT, where AIT is 0.3% of (airline base fare - commission + tax). Margin = price after discount - supplier payable, green above 0 and red at 0 or below. Commission comes from the list for the airline of the first flight and the direction of the trip (Outbound starts in Bangladesh, Inbound starts abroad and includes Bangladesh, SOTO has no Bangladesh airport), and can be typed over. For airlines with a website markup, the fare box asks where the fare is from; GoZayaan website and Pro fares have the markup taken back out of the base fare. None of this is ever printed in a quotation.
+- **Baggage:** checked baggage uses the piece concept (23Kg a piece unless changed) or the weight concept. Weights over 30Kg say that no single piece can be over 30Kg.
 - **Transits** are printed between connecting flights, for example "Transit in Doha for 2 hours 45 minutes". They can be switched off under "What to show in the quotation".
+- **Edit Text** on the preview changes the final wording by hand. Copy uses the edited text.
 - **Dark mode** follows the computer's setting. The moon and sun button in the header switches it.
-- **Settings** holds the bold style, the starting discount, and **Load Example Quotation** to see a finished one.
+- **Settings** holds the bold style, the starting discount, the commission list password, and **Load Example Quotation** to see a finished one.
 
 ## Try it
 

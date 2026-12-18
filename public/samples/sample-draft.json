@@ -135,12 +135,12 @@
       {
         "id": "nonrefundable",
         "enabled": true,
-        "text": "Nonrefundable."
+        "text": "Non-refundable."
       },
       {
         "id": "nonchangeable",
         "enabled": false,
-        "text": "Non changeable."
+        "text": "Non-changeable."
       },
       {
         "id": "refundable",

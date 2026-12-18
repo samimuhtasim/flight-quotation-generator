@@ -212,7 +212,7 @@ DAC          KUL
     const texts = (text: string) => review(text).conditions.map((condition) => condition.text);
     expect(texts('Refundable with fee')).toEqual(['Refundable with fee.']);
     expect(texts('Changeable before departure only')).toEqual(['Changeable before departure only.']);
-    expect(texts('Non-refundable')).toEqual(['Nonrefundable.']);
+    expect(texts('Non-refundable')).toEqual(['Non-refundable.']);
   });
 
   it('says so when a screenshot holds only part of a flight', () => {
@@ -355,7 +355,7 @@ Date change permitted with a fee of BDT 5,000
 Fare valid until 18 Dec 2026, 6:00 PM`);
     expect([value(model, 'adults'), value(model, 'children'), value(model, 'infants'), value(model, 'cabinClass')]).toEqual([2, 1, 1, 'Business']);
     expect(model.conditions.map((condition) => [condition.conditionId, condition.text])).toEqual([
-      ['nonrefundable', 'Nonrefundable.'],
+      ['nonrefundable', 'Non-refundable.'],
       ['changeable', 'Date change permitted with a fee of BDT 5,000.'],
       ['fareValidity', 'Fare valid until 18 Dec 2026, 6:00 PM.'],
     ]);

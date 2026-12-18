@@ -66,6 +66,11 @@ export interface BaggageItem {
   /** Number of pieces. With a weight as well, the weight is per piece. */
   pieces: number | null;
   perPassenger: boolean;
+  /**
+   * Checked baggage only. "piece": a number of pieces, 23Kg each unless a weight is given.
+   * "weight": a total weight. Missing on older drafts, where pieces decide.
+   */
+  concept?: 'piece' | 'weight';
 }
 
 export interface BaggageAllowance {
@@ -79,21 +84,33 @@ export interface BaggageConfig {
   return: BaggageAllowance;
 }
 
+/** Which commission column of the airline list applies. */
+export type CommissionDirection = 'outbound' | 'inbound' | 'soto';
+/** Where the base fare was taken from. GoZayaan website and Pro fares already carry the markup. */
+export type FareSource = 'gds' | 'gozayaan';
+
+/** Settings for the margin box. Null means "work it out" from the flights and the commission list. */
+export interface CommissionChoice {
+  airline: string | null;
+  direction: CommissionDirection | null;
+  percent: number | null;
+  source: FareSource | null;
+}
+
 /**
- * Pricing from base fare and tax, as on the team's FlightCalc sheet. Amounts are
- * totals for all passengers. Empty percentages and amounts count as zero.
+ * Pricing from base fare and tax. Both are kept as typed, a number or a sum such as
+ * "21679*2+16259", so they can be checked and changed later.
  */
 export interface FareBreakdown {
-  baseFare: number | null;
-  tax: number | null;
+  baseFare: string;
+  tax: string;
+  /** "total": the amounts cover everyone. "each": they are for one fare paying passenger. */
+  amountsAre: 'total' | 'each';
   /** Taken off the base fare only. */
   discountPercent: number | null;
-  /** Advance income tax, charged on base fare plus tax. */
-  aitPercent: number | null;
-  /** Added to the price after discount. */
-  markup: number | null;
   /** Card machine charge, applied to the whole price after discount. */
   posChargePercent: number | null;
+  commission: CommissionChoice;
 }
 
 export interface FareOption {
@@ -159,6 +176,11 @@ export interface Quotation {
   conditions: ConditionState[];
   customNotes: CustomNote[];
   output: OutputOptions;
+  /**
+   * The final text as changed by hand, and the generated text it was changed from.
+   * Copy and download use it. Null when the text has not been edited.
+   */
+  customText: { text: string; madeFrom: string } | null;
 }
 
 export type BoldStyle = 'markdown' | 'whatsapp' | 'none';
@@ -171,9 +193,6 @@ export interface AppSettings {
   availabilityNoteText: string;
   /** Discount a new fare starts with. */
   defaultDiscountPercent: number;
-  /** The most that can be given away. The margin shown is measured against this. */
-  netDiscountPercent: number;
-  aitPercent: number;
 }
 
 export type Severity = 'error' | 'warning';

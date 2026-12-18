@@ -78,13 +78,13 @@ Departure Flight:
 * Checked baggage: 30Kg per passenger.
 Return Flight:
 * Cabin baggage: 1 Pc x 7Kg per passenger.
-* Checked baggage: 35Kg per passenger.
+* Checked baggage: 35Kg per passenger (no single piece over 30Kg).
 
 BDT 221,340 (Before discount | BDT 110,670 per pax)
 BDT 215,000 (After discount | Cash / NPSB Bank Transfer | BDT 107,500 per pax)
 
 Please note:
-* Nonrefundable.
+* Non-refundable.
 * Date change permitted with a fee of BDT 8,000.
 * The price shown here is the current price and can change at any moment due to availability from the airlines.`);
   });

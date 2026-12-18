@@ -7,7 +7,7 @@ import type {
 import { baggageLines, isAllowanceEmpty, sameAllowance } from './baggageFormatter';
 import { formatMoney } from './currencyFormatter';
 import { formatQuotationDate, minutesBetween } from './dateFormatter';
-import { buildFareLines, farePayingCount, totalPassengers } from './fareCalculator';
+import { buildFareLines, farePayingCount, totalPassengers, whole } from './fareCalculator';
 import { buildRouteHeading, destinationLabel, groupSegments, originLabel } from './routeBuilder';
 import { cleanText, ensureFullStop, mentionsConnections } from './textRules';
 import { formatTime12 } from './timeFormatter';
@@ -140,6 +140,7 @@ export function noteLines(text: string): string[] {
     .map(ensureFullStop);
 }
 
+/** Prices are always whole units in a quotation. */
 function formatFare(fare: FareOption, payingCount: number, bold: (text: string) => string): string[] {
   const payment = cleanText(fare.paymentDescription);
   return buildFareLines(fare, payingCount).map((line) => {
@@ -147,9 +148,9 @@ function formatFare(fare: FareOption, payingCount: number, bold: (text: string) 
       line.kind === 'before' && 'Before discount',
       line.kind === 'after' && 'After discount',
       line.kind !== 'before' && payment,
-      line.perPassenger !== null && `${formatMoney(line.perPassenger, fare.currency)} per pax`,
+      line.perPassenger !== null && `${formatMoney(whole(line.perPassenger), fare.currency)} per pax`,
     ].filter(Boolean);
-    const amount = bold(formatMoney(line.total, fare.currency));
+    const amount = bold(formatMoney(whole(line.total), fare.currency));
     return details.length > 0 ? `${amount} (${details.join(' | ')})` : amount;
   });
 }
@@ -176,8 +177,8 @@ export function formatQuotation(quotation: Quotation, boldStyle: BoldStyle): str
 
   blocks.push(formatBaggage(quotation, bold));
 
-  const priced = quotation.fares.filter((fare) => fare.regularTotal !== null || fare.discountedTotal !== null);
   const payingCount = farePayingCount(quotation.passengers);
+  const priced = quotation.fares.filter((fare) => buildFareLines(fare, payingCount).length > 0);
   priced.forEach((fare, index) => {
     blocks.push([
       bold(fareLabel(fare, index, priced.length)),

@@ -2,7 +2,7 @@
  * Checks drafts that come from a file or from storage before they reach the form.
  * Anything with the wrong shape is rejected with a reason, never half loaded.
  */
-import { CONDITION_DEFINITIONS } from '../lib/conditions';
+import { CONDITION_DEFINITIONS, RETIRED_DEFAULTS } from '../lib/conditions';
 import { isValidDate } from '../lib/dateFormatter';
 import { createId, createQuotation } from '../lib/quotationFactory';
 import { isValidTime } from '../lib/timeFormatter';
@@ -108,6 +108,7 @@ function readQuotation(source: Json, read: Reader): Quotation {
       weightKg: read.amount(item, 'weightKg', `${at}.${key}`),
       pieces: read.amount(item, 'pieces', `${at}.${key}`),
       perPassenger: read.flag(item, 'perPassenger', `${at}.${key}`, true),
+      ...(item.concept === undefined ? {} : { concept: read.choice(item, 'concept', `${at}.${key}`, ['piece', 'weight'] as const, 'weight') }),
     };
   };
   const allowance = (key: 'departure' | 'return') => {
@@ -179,14 +180,30 @@ function readQuotation(source: Json, read: Reader): Quotation {
         // Older drafts have no breakdown: their prices were typed in, so they stay that way.
         breakdown: item.breakdown === undefined || item.breakdown === null ? null : (() => {
           const saved = read.object(item, 'breakdown', at);
-          const number = (key: string) => read.amount(saved, key, `${at}.breakdown`);
+          const where = `${at}.breakdown`;
+          // Earlier versions kept base fare and tax as numbers. Today they are kept as typed.
+          const typed = (key: string) => (typeof saved[key] === 'number' ? String(saved[key]) : read.text(saved, key, where));
+          const choice = read.object(saved, 'commission', where);
+          // Empty means "work it out", so null is a valid value here.
+          const optional = <T extends string>(key: string, options?: readonly T[]): T | null => {
+            const value = choice[key];
+            if (value === null || value === undefined || value === '') return null;
+            if (typeof value === 'string' && (!options || options.includes(value as T))) return value as T;
+            read.fail(`${where}.commission.${key}`, options ? `one of ${options.join(', ')}, or empty` : 'text, or empty');
+            return null;
+          };
           return {
-            baseFare: number('baseFare'),
-            tax: number('tax'),
-            discountPercent: number('discountPercent'),
-            aitPercent: number('aitPercent'),
-            markup: number('markup'),
-            posChargePercent: number('posChargePercent'),
+            baseFare: typed('baseFare'),
+            tax: typed('tax'),
+            amountsAre: read.choice(saved, 'amountsAre', where, ['total', 'each'] as const, 'total'),
+            discountPercent: read.amount(saved, 'discountPercent', where),
+            posChargePercent: read.amount(saved, 'posChargePercent', where),
+            commission: {
+              airline: optional<string>('airline'),
+              direction: optional('direction', ['outbound', 'inbound', 'soto'] as const),
+              percent: read.amount(choice, 'percent', `${where}.commission`),
+              source: optional('source', ['gds', 'gozayaan'] as const),
+            },
           };
         })(),
       };
@@ -194,9 +211,10 @@ function readQuotation(source: Json, read: Reader): Quotation {
     conditions: CONDITION_DEFINITIONS.map(({ id, defaultText }) => {
       const saved = savedConditions.find((item) => item.id === id);
       const at = `${path}.conditions.${id}`;
-      return saved
-        ? { id, enabled: read.flag(saved, 'enabled', at, false), text: read.text(saved, 'text', at, defaultText) }
-        : { id, enabled: false, text: defaultText };
+      if (!saved) return { id, enabled: false, text: defaultText };
+      const text = read.text(saved, 'text', at, defaultText);
+      // "Nonrefundable." from an older draft becomes today's "Non-refundable.".
+      return { id, enabled: read.flag(saved, 'enabled', at, false), text: text === RETIRED_DEFAULTS[id] ? defaultText : text };
     }),
     customNotes: read.list(source, 'customNotes', path).map((item, index) => ({
       id: read.text(item, 'id', `${path}.customNotes[${index + 1}]`) || createId('note'),
@@ -209,6 +227,10 @@ function readQuotation(source: Json, read: Reader): Quotation {
       checkedBaggageFirst: read.flag(output, 'checkedBaggageFirst', `${path}.output`, base.output.checkedBaggageFirst),
       showTransits: read.flag(output, 'showTransits', `${path}.output`, base.output.showTransits),
     },
+    customText: source.customText === undefined || source.customText === null ? null : (() => {
+      const custom = read.object(source, 'customText', path);
+      return { text: read.text(custom, 'text', `${path}.customText`), madeFrom: read.text(custom, 'madeFrom', `${path}.customText`) };
+    })(),
   };
 }
 

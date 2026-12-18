@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createSampleQuotation } from '../src/data/sampleQuotation';
 import { fileName } from '../src/lib/browser';
-import { createQuotation } from '../src/lib/quotationFactory';
+import { createBreakdown, createFare, createQuotation } from '../src/lib/quotationFactory';
 import { formatQuotation } from '../src/lib/quotationFormatter';
 import { findFormattingViolations } from '../src/lib/textRules';
 import { validateQuotation } from '../src/lib/validationEngine';
@@ -52,6 +52,32 @@ describe('draft files', () => {
     const draft = makeDraft({ quotation: corrected, ocr, corrections: listCorrections(quotation, corrected) });
     expect(draft.corrections).toEqual([{ label: 'Adults', scanned: 'empty', corrected: '3' }]);
     expect(readDraftText(draftToText(draft))).toEqual({ ok: true, draft });
+  });
+
+  it('keeps a worked out fare, its margin choices and hand edited text', () => {
+    const quotation = createSampleQuotation(new Date(2026, 10, 1));
+    quotation.fares = [createFare(undefined, {
+      breakdown: {
+        ...createBreakdown(), baseFare: '21679*2', tax: '100,156', amountsAre: 'each', posChargePercent: 1,
+        commission: { airline: 'MH', direction: 'inbound', percent: 6.5, source: 'gozayaan' },
+      },
+    })];
+    quotation.baggage.departure.checked = { pieces: 2, weightKg: null, perPassenger: true, concept: 'piece' };
+    quotation.customText = { text: 'Edited by hand', madeFrom: 'Made by the app' };
+    const draft = makeDraft({ quotation });
+    expect(readDraftText(draftToText(draft))).toEqual({ ok: true, draft });
+  });
+
+  it('opens drafts from before base fare and tax became sums, and before Non-refundable', () => {
+    const file = JSON.parse(draftToText(makeDraft()));
+    file.quotation.fares[0].breakdown = { baseFare: 43358, tax: 100156, discountPercent: 7, aitPercent: 0.3, markup: null, posChargePercent: null };
+    file.quotation.conditions = file.quotation.conditions.map((condition: { id: string; text: string }) =>
+      (condition.id === 'nonrefundable' ? { ...condition, text: 'Nonrefundable.' } : condition));
+    const result = readDraftText(JSON.stringify(file));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.draft.quotation.fares[0].breakdown).toMatchObject({ baseFare: '43358', tax: '100156', amountsAre: 'total', discountPercent: 7 });
+    expect(result.draft.quotation.conditions.find((condition) => condition.id === 'nonrefundable')?.text).toBe('Non-refundable.');
   });
 
   it('opens a file that starts with a byte order mark', () => {

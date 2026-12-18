@@ -1,5 +1,6 @@
 import { Copy, Eye, ScanText } from 'lucide-react';
 import { useApp } from '../state/AppState';
+import { HowItWorks } from './HelpGuide';
 import { ScanSummary } from './ocr/ScanSummary';
 import { useCopyQuotation } from './preview/ExportManager';
 import { QuotationPreview } from './preview/QuotationPreview';
@@ -18,7 +19,7 @@ function StatusLine() {
   );
 }
 
-export function QuotationWorkspace({ onScan }: { onScan: () => void }) {
+export function QuotationWorkspace({ onScan, onHelp }: { onScan: () => void; onHelp: () => void }) {
   const { isEmpty, recovery, restoreRecovery, discardRecovery } = useApp();
   const copy = useCopyQuotation();
   return (
@@ -42,6 +43,7 @@ export function QuotationWorkspace({ onScan }: { onScan: () => void }) {
               </span>
             </Notice>
           )}
+          {isEmpty && !recovery && <HowItWorks onHelp={onHelp} />}
           <ScanSummary />
           <QuotationForm />
         </div>

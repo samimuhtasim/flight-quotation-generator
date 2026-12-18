@@ -1,9 +1,10 @@
 name: Deploy to GitHub Pages
 
-# Runs only when started by hand from the Actions tab. GitHub Pages is free only for
-# public repositories, so this would fail on every push to a private one.
-# To publish on every push instead, add under "on":  push: { branches: [main] }
+# Tests, builds and publishes the app on every push to main. Can also be started by
+# hand from the Actions tab. The commission list is published only in its locked form.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

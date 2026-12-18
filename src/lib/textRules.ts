@@ -25,9 +25,21 @@ export function normalizeRouteHeading(text: string): string {
   return cleanText(text.replace(/\s*[-‐-―→>]+\s*/g, ' - ').replace(/\s*\/\s*/g, ' / '));
 }
 
+/** House spellings: "Non-refundable" and "Non-changeable", never "Nonrefundable" or "Non changeable". */
+const HOUSE_SPELLINGS: [RegExp, string][] = [
+  [/\bnon[ \t]?refundable\b/gi, 'non-refundable'],
+  [/\bnon[ \t]?changeable\b/gi, 'non-changeable'],
+];
+
+function houseSpelling(text: string): string {
+  return HOUSE_SPELLINGS.reduce((result, [pattern, spelling]) => result.replace(pattern, (found) => (
+    /^N/.test(found) ? `N${spelling.slice(1)}` : spelling
+  )), text);
+}
+
 /** Applies the house style to one piece of user supplied text. */
 export function cleanText(text: string): string {
-  return spaceSeparators(text.replace(EMOJI, '').replace(/\s*&\s*/g, ' and '))
+  return spaceSeparators(houseSpelling(text.replace(EMOJI, '').replace(/\s*&\s*/g, ' and ')))
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }

@@ -246,7 +246,7 @@ export function findBlockers(model: ReviewModel): string[] {
   if (wrongDays > 0) blockers.push(`Check ${wrongDays} ${wrongDays === 1 ? 'date that does' : 'dates that do'} not match the weekday shown.`);
   if (model.sequenceNotes.length > 0 && !model.orderConfirmed) blockers.push('Confirm the flight order.');
   const kept = (id: string) => model.conditions.some((condition) => condition.include && condition.conditionId === id);
-  if (kept('refundable') && kept('nonrefundable')) blockers.push('Keep either Refundable or Nonrefundable.');
-  if (kept('changeable') && kept('nonchangeable')) blockers.push('Keep either Changeable or Non changeable.');
+  if (kept('refundable') && kept('nonrefundable')) blockers.push('Keep either Refundable or Non-refundable.');
+  if (kept('changeable') && kept('nonchangeable')) blockers.push('Keep either Changeable or Non-changeable.');
   return blockers;
 }

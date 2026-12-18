@@ -1,4 +1,4 @@
-import { FilePlus2, FolderOpen, Moon, PlaneTakeoff, Settings as SettingsIcon, Sun, type LucideIcon } from 'lucide-react';
+import { CircleHelp, FilePlus2, FolderOpen, Moon, PlaneTakeoff, Settings as SettingsIcon, Sun, type LucideIcon } from 'lucide-react';
 import { useTheme } from '../lib/theme';
 import { useApp } from '../state/AppState';
 
@@ -20,8 +20,8 @@ function NavButton({ icon: Icon, label, badge, iconOnly, onClick }: {
   );
 }
 
-export function Header({ onHome, onNew, onDrafts, onSettings }: {
-  onHome: () => void; onNew: () => void; onDrafts: () => void; onSettings: () => void;
+export function Header({ onHome, onNew, onDrafts, onSettings, onHelp }: {
+  onHome: () => void; onNew: () => void; onDrafts: () => void; onSettings: () => void; onHelp: () => void;
 }) {
   const { drafts } = useApp();
   const [theme, toggleTheme] = useTheme();
@@ -36,6 +36,7 @@ export function Header({ onHome, onNew, onDrafts, onSettings }: {
           <NavButton icon={FilePlus2} label="New Quotation" onClick={onNew} />
           <NavButton icon={FolderOpen} label="Saved Drafts" badge={drafts.length} onClick={onDrafts} />
           <NavButton icon={SettingsIcon} label="Settings" onClick={onSettings} />
+          <NavButton icon={CircleHelp} label="Help" onClick={onHelp} />
           <NavButton icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Light Mode' : 'Dark Mode'} iconOnly onClick={toggleTheme} />
         </nav>
       </div>

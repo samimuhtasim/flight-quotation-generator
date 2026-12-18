@@ -1,117 +1,20 @@
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { CURRENCIES, formatMoney } from '../../lib/currencyFormatter';
-import { farePayingCount, perPassengerFare, withBreakdown, workOutFare } from '../../lib/fareCalculator';
+import { farePayingCount, perPassengerFare } from '../../lib/fareCalculator';
 import { createBreakdown, createFare, createId } from '../../lib/quotationFactory';
 import { useApp } from '../../state/AppState';
 import { patch, updateFare } from '../../state/quotationActions';
-import type { FareBreakdown, FareOption } from '../../types/quotation';
-import { AmountInput, Button, Field, IconButton, NumberInput, Section, Segmented, TextInput } from '../ui/controls';
+import type { FareOption } from '../../types/quotation';
+import { AmountInput, Button, Field, IconButton, Section, Segmented, TextInput } from '../ui/controls';
+import { WorkOut } from './FareWorkOut';
+import { PaymentSelect } from './PaymentSelect';
 
 const PRICES = [
   { total: 'regularTotal', override: 'regularPerPassengerOverride', label: 'Price before discount, total', placeholder: 'Before discount' },
   { total: 'discountedTotal', override: 'discountedPerPassengerOverride', label: 'Price after discount, total', placeholder: 'After discount' },
 ] as const;
 
-/** The quick picks from the FlightCalc sheet. */
-const DISCOUNTS = [2, 3, 4, 5, 6, 7];
-
 type Mode = 'work-out' | 'typed';
-
-/** Base fare and tax in, both prices out, as on the FlightCalc sheet. */
-function WorkOut({ fare }: { fare: FareOption }) {
-  const { quotation, settings, update } = useApp();
-  const breakdown = fare.breakdown!;
-  const paying = farePayingCount(quotation.passengers);
-  const working = workOutFare(breakdown, settings.netDiscountPercent);
-  const change = (values: Partial<FareBreakdown>) => update((current) => ({
-    ...current,
-    fares: current.fares.map((item) => (item.id === fare.id && item.breakdown
-      ? withBreakdown(item, { ...item.breakdown, ...values }, settings.netDiscountPercent)
-      : item)),
-  }));
-  const money = (amount: number) => formatMoney(amount, fare.currency);
-  const each = (amount: number) => {
-    const share = perPassengerFare(amount, paying);
-    return paying > 1 && share !== null ? `${money(share)} per passenger` : '';
-  };
-  const discount = breakdown.discountPercent;
-
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Base fare" hint="For all passengers together.">
-          {({ id, describedBy }) => (
-            <AmountInput id={id} aria-describedby={describedBy} className="text-base font-semibold tabular-nums" placeholder="43,358" value={breakdown.baseFare} onValue={(baseFare) => change({ baseFare })} />
-          )}
-        </Field>
-        <Field label="Tax" hint="For all passengers together.">
-          {({ id, describedBy }) => (
-            <AmountInput id={id} aria-describedby={describedBy} className="text-base font-semibold tabular-nums" placeholder="100,156" value={breakdown.tax} onValue={(tax) => change({ tax })} />
-          )}
-        </Field>
-      </div>
-
-      <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-sm font-medium">Discount on the base fare</legend>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {DISCOUNTS.map((percent) => (
-            <Button
-              key={percent}
-              size="sm"
-              tone={discount === percent ? 'primary' : 'secondary'}
-              aria-pressed={discount === percent}
-              className="min-w-12"
-              onClick={() => change({ discountPercent: percent })}
-            >
-              {percent}%
-            </Button>
-          ))}
-          <label className="ml-1 flex items-center gap-1.5 text-sm text-muted">
-            Other
-            <NumberInput decimals className="h-8 w-16 text-center text-sm" aria-label="Other discount percentage" value={DISCOUNTS.includes(discount ?? -1) ? null : discount} onValue={(discountPercent) => change({ discountPercent })} />
-            %
-          </label>
-        </div>
-      </fieldset>
-
-      <div aria-live="polite" className="rounded-control border border-line bg-sunken px-3 py-2.5 text-[15px]">
-        {working ? (
-          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1">
-            <dt className="text-muted">Before discount</dt>
-            <dd className="tabular-nums"><strong>{money(working.regular)}</strong> <span className="text-sm text-muted">{each(working.regular)}</span></dd>
-            <dt className="text-muted">After discount</dt>
-            <dd className="tabular-nums"><strong>{money(working.discounted)}</strong> <span className="text-sm text-muted">{each(working.discounted)}</span></dd>
-            <dt className="text-sm text-muted">Margin</dt>
-            <dd className={`text-sm tabular-nums ${working.margin < 0 ? 'font-semibold text-danger' : 'text-muted'}`}>
-              {money(working.margin)} over the {settings.netDiscountPercent}% net price. Not shown to the customer.
-            </dd>
-          </dl>
-        ) : <p className="text-sm text-muted">Type the base fare and the tax to see both prices.</p>}
-      </div>
-
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium text-brand-700">AIT, markup and card charge</summary>
-        <div className="mt-3 grid gap-4 sm:grid-cols-3">
-          <Field label="AIT %" hint={`Usually ${settings.aitPercent}.`}>
-            {({ id, describedBy }) => (
-              <NumberInput decimals id={id} aria-describedby={describedBy} value={breakdown.aitPercent} onValue={(aitPercent) => change({ aitPercent })} />
-            )}
-          </Field>
-          <Field label="Markup, total" hint="Added after the discount.">
-            {({ id, describedBy }) => (
-              <AmountInput id={id} aria-describedby={describedBy} placeholder="0" value={breakdown.markup} onValue={(markup) => change({ markup })} />
-            )}
-          </Field>
-          <Field label="Card machine charge %" hint="Only when paying by card.">
-            {({ id, describedBy }) => (
-              <NumberInput decimals id={id} aria-describedby={describedBy} placeholder="0" value={breakdown.posChargePercent} onValue={(posChargePercent) => change({ posChargePercent })} />
-            )}
-          </Field>
-        </div>
-      </details>
-    </div>
-  );
-}
 
 /** Prices typed in by hand, or read from a screenshot. */
 function TypedPrices({ fare, set }: { fare: FareOption; set: (values: Partial<FareOption>) => void }) {
@@ -167,7 +70,8 @@ function FareFields({ fare, index, isOnly }: { fare: FareOption; index: number; 
     ...current,
     fares: current.fares.map((item) => {
       if (item.id !== fare.id) return item;
-      return next === 'typed' ? { ...item, breakdown: null } : withBreakdown(item, createBreakdown(settings), settings.netDiscountPercent);
+      // Typed prices stay underneath, so switching back shows them again.
+      return { ...item, breakdown: next === 'typed' ? null : item.breakdown ?? createBreakdown(settings) };
     }),
   }));
 
@@ -218,14 +122,12 @@ function FareFields({ fare, index, isOnly }: { fare: FareOption; index: number; 
         />
         {mode === 'work-out' ? <WorkOut fare={fare} /> : <TypedPrices fare={fare} set={set} />}
 
-        <Field label="Payment description">
-          {({ id }) => (
-            <TextInput id={id} list="payment-names" placeholder="Cash / NPSB Bank Transfer" value={fare.paymentDescription} onValue={(paymentDescription) => set({ paymentDescription })} />
-          )}
+        <Field label="Payment method" hint="Printed next to the price after discount.">
+          {({ id }) => <PaymentSelect id={id} value={fare.paymentDescription} onValue={(paymentDescription) => set({ paymentDescription })} />}
         </Field>
         <Field label="Conditions for this fare, one per line">
           {({ id }) => (
-            <textarea id={id} rows={2} className="field" placeholder="Nonrefundable." value={fare.conditions} onChange={(event) => set({ conditions: event.target.value })} />
+            <textarea id={id} rows={2} className="field" placeholder="Non-refundable." value={fare.conditions} onChange={(event) => set({ conditions: event.target.value })} />
           )}
         </Field>
       </div>
@@ -245,9 +147,6 @@ export function FareCalculator() {
     <Section id="fare" title="Fare">
       <datalist id="fare-names">
         {['Economy Class', 'Premium Economy Class', 'Business Class', 'Student Fare'].map((name) => <option key={name} value={name} />)}
-      </datalist>
-      <datalist id="payment-names">
-        {['Cash / NPSB Bank Transfer', 'Cash', 'NPSB Bank Transfer', 'Card', 'bKash', 'EMI'].map((name) => <option key={name} value={name} />)}
       </datalist>
       <ul className="space-y-3">
         {fares.map((fare, index) => <FareFields key={fare.id} fare={fare} index={index} isOnly={fares.length === 1} />)}
