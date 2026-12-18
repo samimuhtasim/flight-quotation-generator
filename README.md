@@ -4,7 +4,7 @@ A browser app for travel sales teams. Type in a flight quotation or scan itinera
 
 - Everything runs in the browser. There is no server, database, login, AI service or paid API.
 - Screenshots are read on the user's own computer and are never uploaded.
-- Manual entry and scanning fill the same form, so there is one set of rules and one output format.
+- Typing, scanning and pasted GDS text all fill the same form, so there is one set of rules and one output format.
 
 ## Use it
 
@@ -110,23 +110,32 @@ Anyone with the link can open the app. It stores nothing on the server, so the l
 
 Asset paths are relative, so the same build works at the top of a domain or in a sub folder. Free plan limits change from time to time, so check the host's pricing page before relying on them.
 
-**The link is shared, the data is not.** Everyone who opens the link uses the same application, but drafts and settings stay in each person's own browser. To hand a quotation to a colleague, use Export Draft and send them the file. They open it with Import Draft.
+**The link is shared, the data is not.** Everyone who opens the link uses the same application, but drafts and settings stay in each person's own browser. To hand a quotation to a colleague, use **Save to File** and send them the file. They open it with **Open File**.
+
+## Using it
+
+- **Scan or Paste Itinerary** takes screenshots, text copied from a GDS or an airline site, or both. Ctrl+V works anywhere on that screen.
+- **Fare** works the prices out from the base fare and tax, as on the team's FlightCalc sheet. Pick the discount with the 2% to 7% buttons. Before discount is base fare plus tax. After discount is (base fare x (1 - discount) + markup + tax + 0.3% AIT on base fare and tax) x (1 + card machine charge). The margin over the net discount shows on the form, never in the quotation. **Type the prices** is there for prices worked out elsewhere.
+- **Transits** are printed between connecting flights, for example "Transit in Doha for 2 hours 45 minutes". They can be switched off under "What to show in the quotation".
+- **Dark mode** follows the computer's setting. The moon and sun button in the header switches it.
+- **Settings** holds the bold style, the starting discount, and **Load Example Quotation** to see a finished one.
 
 ## Try it
 
-- **Load Sample** on an empty form fills in a complete round trip.
-- **Scan Itinerary > Try Sample Screenshots** loads six screenshots in mixed order: two departure flights, two return flights, baggage and fare.
-- `public/samples` also has a Sabre screen (`gds-sabre.png`), a timeline with no year (`timeline.png`), a draft to import (`sample-draft.json`) and its finished text (`sample-quotation.txt`).
+- **Settings > Load Example Quotation** fills in a complete round trip with a connection each way.
+- **Scan or Paste Itinerary > Try Sample Screenshots** loads six screenshots in mixed order: two departure flights, two return flights, baggage and fare.
+- `public/samples` also has a dark GDS screen with weekday names (`gds-ethiopian.png`), a Sabre screen (`gds-sabre.png`), a timeline with no year (`timeline.png`), a draft to open (`sample-draft.json`) and its finished text (`sample-quotation.txt`).
 - `fixtures/html` has the pages the sample screenshots were made from.
 
-## How scanning works
+## How scanning and pasting work
 
-1. **Prepare.** Rotation and crop are applied. The image is enlarged, turned grey, given full contrast, and flipped if it is a dark theme.
+1. **Prepare.** Rotation and crop are applied. The image is enlarged, turned grey, given full contrast, and flipped if it is a dark theme. Pasted text skips this and the next step.
 2. **Read.** Tesseract reads each image at two sizes, because each size misses words the other one catches. If the two readings disagree, the value is flagged.
-3. **Understand.** Fixed rules, with no AI, find flights, passengers, baggage, fares and conditions from the words and their positions. They cover Sabre, Galileo and Amadeus style lines as well as booking site cards.
-4. **Order.** Flights are sorted by date and by how the airports connect, not by upload order. An uncertain order has to be confirmed.
-5. **Review.** Each value is marked High confidence, Needs review or Not detected, with the text it came from. Conflicts between screenshots and a missing year must be settled first.
-6. **Confirm.** Only **Confirm and Populate Quotation** changes the form. If the form already has details, the user chooses what to keep.
+3. **Understand.** Fixed rules, with no AI, find flights, passengers, baggage, fares and conditions from the words and their positions. They cover Sabre, Galileo and Amadeus lines, graphical GDS screens with weekday names and "5:25 PM" times, and booking site cards. Screenshots and pasted text go through the same rules.
+4. **Year.** A date with no year takes it from the weekday printed beside it (30JAN SAT is 30 January 2027). Without a weekday, the next date on the calendar is used. The year can still be changed on the review screen.
+5. **Order.** Flights are sorted by date and by how the airports connect, not by upload order. One screenshot can hold both directions. An uncertain order has to be confirmed.
+6. **Review.** One line says whether anything needs checking, and a preview shows what the quotation will say. Values that need a look are marked **Please check**, with the text they came from. Conflicts between screenshots must be settled first.
+7. **Confirm.** Only **Confirm and Fill In Quotation** changes the form. If the form already has details, the user chooses what to keep.
 
 ### OCR files
 
@@ -158,7 +167,8 @@ Some useful places to start:
 - **Airport and airline codes** were typed in from general knowledge and not checked against an official source. Check unfamiliar codes before sending a quotation.
 - **Scanning** reads English text. Blurred, photographed or heavily styled images give weaker results, so always check the review screen.
 - **Unusual layouts** may be read only in part. The app says so when it finds an incomplete flight.
-- **Drafts** keep the text and values from a scan, but not the image files. Clearing the browser's site data deletes drafts, so export the ones that matter.
+- **Accelya and XBE** text has not been tested yet, because no sample was available. Their lines go through the same rules, so they may work, but check the review screen.
+- **Drafts** keep the text and values from a scan, but not the image files. Clearing the browser's site data deletes drafts, so save the ones that matter to a file.
 - **Baggage** has a departure and a return allowance. Multi city trips use one allowance for the whole trip.
-- **Bold text** uses Markdown (`**text**`) by default. Choose WhatsApp in Settings for `*text*`.
+- **Bold text** uses `**text**` by default ("Most apps"). Choose WhatsApp in Settings for `*text*`.
 - **Flight times** are used exactly as entered, in each airport's local time. The app does not convert time zones or check schedules.
