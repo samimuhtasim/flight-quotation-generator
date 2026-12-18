@@ -79,7 +79,7 @@ export function createQuotation(settings: AppSettings = DEFAULT_SETTINGS): Quota
     fares: [createFare(settings)],
     conditions: createConditions(settings.availabilityNoteOn, settings.availabilityNoteText),
     customNotes: [],
-    output: { showFlightNumbers: false, showTerminals: false, showYear: false, checkedBaggageFirst: false },
+    output: { showFlightNumbers: false, showTerminals: false, showYear: false, checkedBaggageFirst: false, showTransits: true },
   };
 }
 

@@ -64,17 +64,18 @@ export function ConditionsForm() {
 }
 
 const OUTPUT_LABELS: [keyof OutputOptions, string][] = [
+  ['showTransits', 'Transit times between connecting flights'],
   ['showFlightNumbers', 'Flight numbers'],
   ['showTerminals', 'Terminals'],
   ['showYear', 'Year in dates'],
   ['checkedBaggageFirst', 'Checked baggage before cabin baggage'],
 ];
 
-/** Details the standard format leaves out. */
+/** What the quotation prints besides the standard lines. */
 export function OutputOptionsForm() {
   const { quotation, update } = useApp();
   return (
-    <Section id="output" title="Extra details to print" hint="The standard quotation leaves these out.">
+    <Section id="output" title="What to show in the quotation" hint="Tick what the customer should see.">
       <div className="grid gap-3 sm:grid-cols-2">
         {OUTPUT_LABELS.map(([key, label]) => (
           <Checkbox key={key} checked={quotation.output[key]} onChange={(on) => update(patch({ output: { ...quotation.output, [key]: on } }))}>{label}</Checkbox>

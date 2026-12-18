@@ -3,7 +3,7 @@ import { AIRPORTS } from '../src/data/airports';
 import { AIRLINES } from '../src/data/airlines';
 import { findAirport } from '../src/lib/airportLookup';
 import { createFare, createQuotation, createSegment } from '../src/lib/quotationFactory';
-import { formatQuotation } from '../src/lib/quotationFormatter';
+import { formatDuration, formatQuotation, transitLine } from '../src/lib/quotationFormatter';
 import { buildAutoRoute, buildRouteHeading } from '../src/lib/routeBuilder';
 import { findFormattingViolations } from '../src/lib/textRules';
 import { formatTime12, parseTimeInput } from '../src/lib/timeFormatter';
@@ -124,10 +124,12 @@ Business Class | 1 Adult
 
 Departure Flight
 5th December departure from Dhaka at 01:00 AM - landing in Dubai at 04:25 AM
+Transit in Dubai for 2 hours 45 minutes
 5th December departure from Dubai at 07:10 AM - landing in Manchester at 11:15 AM
 
 Return Flight
 20th December departure from London Heathrow at 03:50 PM - landing in Dubai on 21st December at 02:40 AM
+Transit in Dubai for 1 hour 50 minutes
 21st December departure from Dubai at 04:30 AM - landing in Dhaka at 10:55 AM
 
 Baggage Allowance:
@@ -297,6 +299,42 @@ describe('house style', () => {
     expect(output).toContain('* Passport and visa needed - check first.');
     expect(output).toContain('* Hand-carry only.');
     expect(findFormattingViolations(output)).toEqual([]);
+  });
+
+  it('prints a transit line between connecting flights, worked out from their own times', () => {
+    const leg = (values: Partial<FlightSegment>) => createSegment('departure', values);
+    const quotation = build((value) => {
+      value.tripType = 'one-way';
+      value.conditions = [];
+      value.segments = [
+        leg({ originCode: 'DAC', originCity: 'Dhaka', destinationCode: 'DOH', destinationCity: 'Doha', departureDate: '2027-03-01', departureTime: '22:00', arrivalDate: '2027-03-02', arrivalTime: '01:00' }),
+        leg({ originCode: 'DOH', originCity: 'Doha', destinationCode: 'LHR', destinationCity: 'London Heathrow', departureDate: '2027-03-02', departureTime: '02:30', arrivalDate: '2027-03-02', arrivalTime: '07:15' }),
+        leg({ originCode: 'LHR', originCity: 'London Heathrow', destinationCode: 'YYZ', destinationCity: 'Toronto', departureDate: '2027-03-03', departureTime: '09:15', arrivalTime: '12:00' }),
+      ];
+    });
+    const output = text(quotation);
+    expect(output).toContain('landing in Doha on 2nd March at 01:00 AM\nTransit in Doha for 1 hour 30 minutes\n2nd March departure from Doha');
+    expect(output).toContain('Transit in London Heathrow for 1 day 2 hours\n3rd March departure');
+    expect(findFormattingViolations(output)).toEqual([]);
+
+    quotation.output = { ...quotation.output, showTransits: false };
+    expect(text(quotation)).not.toContain('Transit');
+  });
+
+  it('prints no transit line when it cannot be worked out', () => {
+    const leg = (values: Partial<FlightSegment>) => createSegment('departure', { departureDate: '2027-03-02', ...values });
+    // A change of airport, and a missing landing time.
+    expect(transitLine(leg({ destinationCode: 'LHR', arrivalTime: '07:00' }), leg({ originCode: 'LGW', departureTime: '10:00' }))).toBe('');
+    expect(transitLine(leg({ destinationCode: 'DOH' }), leg({ originCode: 'DOH', departureTime: '10:00' }))).toBe('');
+    expect(formatDuration(45)).toBe('45 minutes');
+    expect(formatDuration(60)).toBe('1 hour');
+  });
+
+  it('keeps a typed note about a transit visa', () => {
+    const quotation = oneWay();
+    quotation.customNotes = [{ id: 'n', text: 'Transit visa required for Doha' }];
+    expect(text(quotation)).toContain('* Transit visa required for Doha.');
+    expect(issues(quotation)).not.toContain('conditions-phrase-n');
   });
 
   it('never prints connection talk, and says so', () => {

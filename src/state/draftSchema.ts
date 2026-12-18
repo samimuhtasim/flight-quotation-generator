@@ -194,6 +194,7 @@ function readQuotation(source: Json, read: Reader): Quotation {
       showTerminals: read.flag(output, 'showTerminals', `${path}.output`, base.output.showTerminals),
       showYear: read.flag(output, 'showYear', `${path}.output`, base.output.showYear),
       checkedBaggageFirst: read.flag(output, 'checkedBaggageFirst', `${path}.output`, base.output.checkedBaggageFirst),
+      showTransits: read.flag(output, 'showTransits', `${path}.output`, base.output.showTransits),
     },
   };
 }

@@ -1,14 +1,14 @@
 /**
- * The only place quotation text is produced. Manual entry and OCR both end here.
+ * The only place quotation text is produced. Manual entry, scanning and pasted text all end here.
  */
 import type {
   BoldStyle, CabinClass, FareOption, FlightSegment, OutputOptions, PassengerInfo, Quotation,
 } from '../types/quotation';
 import { baggageLines, isAllowanceEmpty, sameAllowance } from './baggageFormatter';
 import { formatMoney } from './currencyFormatter';
-import { formatQuotationDate } from './dateFormatter';
+import { formatQuotationDate, minutesBetween } from './dateFormatter';
 import { buildFareLines, farePayingCount, totalPassengers } from './fareCalculator';
-import { buildRouteHeading, groupSegments } from './routeBuilder';
+import { buildRouteHeading, destinationLabel, groupSegments, originLabel } from './routeBuilder';
 import { cleanText, ensureFullStop, mentionsConnections } from './textRules';
 import { formatTime12 } from './timeFormatter';
 
@@ -92,6 +92,45 @@ export function formatSegment(segment: FlightSegment, options: OutputOptions): s
   return sentence && options.showFlightNumbers && flightNumber ? `${sentence} (${flightNumber})` : sentence;
 }
 
+/** "4 hours 25 minutes", "1 day 2 hours", "45 minutes". */
+export function formatDuration(total: number): string {
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const minutes = total % 60;
+  return [
+    days > 0 && plural(days, 'day', 'days'),
+    hours > 0 && plural(hours, 'hour', 'hours'),
+    minutes > 0 && plural(minutes, 'minute', 'minutes'),
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * "Transit in Addis Ababa for 4 hours 25 minutes", between two flights that meet at
+ * the same airport. Worked out from the landing and the next departure, both local
+ * times at that airport, so nothing is guessed. Empty when either time is missing.
+ */
+export function transitLine(previous: FlightSegment, next: FlightSegment): string {
+  const airport = destinationLabel(previous);
+  if (!airport || airport !== originLabel(next)) return '';
+  const wait = minutesBetween(previous.arrivalDate || previous.departureDate, previous.arrivalTime, next.departureDate, next.departureTime);
+  if (wait === null || wait <= 0) return '';
+  const place = cleanText(previous.destinationCity) || cleanText(next.originCity) || airport;
+  return `Transit in ${place} for ${formatDuration(wait)}`;
+}
+
+/** The flight lines of one heading, with transit lines between connecting flights. */
+function flightLines(segments: FlightSegment[], options: OutputOptions): string[] {
+  const lines: string[] = [];
+  segments.forEach((segment, index) => {
+    const line = formatSegment(segment, options);
+    if (!line) return;
+    const transit = index > 0 && options.showTransits ? transitLine(segments[index - 1], segment) : '';
+    if (transit) lines.push(transit);
+    lines.push(line);
+  });
+  return lines;
+}
+
 /** Splits free text into clean sentences, leaving out anything a quotation must not mention. */
 export function noteLines(text: string): string[] {
   return text
@@ -131,7 +170,7 @@ export function formatQuotation(quotation: Quotation, boldStyle: BoldStyle): str
   ]);
 
   for (const group of groupSegments(quotation)) {
-    const lines = group.segments.map((segment) => formatSegment(segment, quotation.output)).filter(Boolean);
+    const lines = flightLines(group.segments, quotation.output);
     if (lines.length > 0) blocks.push([bold(group.heading), ...lines]);
   }
 

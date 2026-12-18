@@ -115,12 +115,14 @@ export interface CustomNote {
   text: string;
 }
 
-/** Details the standard format leaves out unless someone asks for them. */
+/** Details the standard format leaves out unless someone asks for them, and the transit lines it prints. */
 export interface OutputOptions {
   showFlightNumbers: boolean;
   showTerminals: boolean;
   showYear: boolean;
   checkedBaggageFirst: boolean;
+  /** "Transit in Doha for 2 hours 45 minutes" between connecting flights. On by default. */
+  showTransits: boolean;
 }
 
 export interface Quotation {

@@ -2,9 +2,12 @@
 
 const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
 
-/** Topics a quotation must never mention. */
+/**
+ * Ways of talking about connections that typed notes must not use. The quotation
+ * prints its own transit lines, always worded the same way, so "transit" itself is fine.
+ */
 const CONNECTION_TALK =
-  /\b(transits?|lay[\s-]?overs?|stop[\s-]?overs?|connect(?:ion|ing)\s+(?:times?|durations?)|waiting\s+times?|(?:air)?(?:craft|plane)\s+changes?|changes?\s+of\s+(?:aircraft|planes?)|change\s+planes?)\b/i;
+  /\b(lay[\s-]?overs?|stop[\s-]?overs?|connect(?:ion|ing)\s+(?:times?|durations?)|waiting\s+times?|(?:air)?(?:craft|plane)\s+changes?|changes?\s+of\s+(?:aircraft|planes?)|change\s+planes?)\b/i;
 
 export function mentionsConnections(text: string): string | null {
   return CONNECTION_TALK.exec(text)?.[0] ?? null;

@@ -64,10 +64,12 @@ Emirates
 
 Departure Flight
 5th December departure from Dhaka at 01:00 AM - landing in Dubai at 04:25 AM
+Transit in Dubai for 2 hours 45 minutes
 5th December departure from Dubai at 07:10 AM - landing in Manchester at 11:15 AM
 
 Return Flight
 20th December departure from London Heathrow at 03:50 PM - landing in Dubai on 21st December at 02:40 AM
+Transit in Dubai for 1 hour 50 minutes
 21st December departure from Dubai at 04:30 AM - landing in Dhaka at 10:55 AM
 
 Baggage Allowance:
@@ -126,5 +128,19 @@ Please note:
       ['ET 681', 'DAC', 'ADD', '2027-02-09', '14:20', '2027-02-09', '19:05', 'return'],
       ['ET 308', 'ADD', 'NBO', '2027-02-09', '23:35', '2027-02-10', '01:55', 'return'],
     ]);
+    const output = formatQuotation(applyReview(createQuotation(), model, { flights: 'replace', keep: new Set() }), 'none');
+    expect(output).toContain(`NBO - DAC - NBO
+Ethiopian Airlines
+
+Departure Flight
+30th January departure from Nairobi at 05:25 PM - landing in Addis Ababa at 07:25 PM
+Transit in Addis Ababa for 4 hours 25 minutes
+30th January departure from Addis Ababa at 11:50 PM - landing in Dhaka on 31st January at 10:05 AM
+
+Return Flight
+9th February departure from Dhaka at 02:20 PM - landing in Addis Ababa at 07:05 PM
+Transit in Addis Ababa for 4 hours 30 minutes
+9th February departure from Addis Ababa at 11:35 PM - landing in Nairobi on 10th February at 01:55 AM`);
+    expect(findFormattingViolations(output)).toEqual([]);
   });
 });
