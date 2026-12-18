@@ -104,12 +104,27 @@ Please note:
     });
   });
 
-  it('reads a vertical timeline without a year and asks for it', async () => {
+  it('reads a vertical timeline without a year and works the year out', async () => {
     const model = buildReview([await scan('timeline')], '2026-11-01');
-    expect(model.needsYear).toBe(true);
-    expect(model.yearHint).toBe(2026);
-    const { fields } = withYear(model, 2026).segments[0];
+    expect(model.needsYear).toBe(false);
+    expect(findBlockers(model)).toEqual([]);
+    const { fields } = model.segments[0];
     expect([fields.originCode.value, fields.destinationCode.value, fields.departureTime.value, fields.arrivalTime.value, fields.arrivalDate.value])
       .toEqual(['DAC', 'KUL', '22:55', '04:55', '2026-12-21']);
+  });
+
+  it('reads a dark GDS screen with weekday names and 12 hour times', async () => {
+    const model = buildReview([await scan('gds-ethiopian')], '2026-12-18');
+    expect(findBlockers(model)).toEqual([]);
+    expect(model.tripType.value).toBe('round-trip');
+    expect(model.segments.map(({ fields, direction }) => [
+      fields.flightNumber.value, fields.originCode.value, fields.destinationCode.value, fields.departureDate.value,
+      fields.departureTime.value, fields.arrivalDate.value, fields.arrivalTime.value, direction,
+    ])).toEqual([
+      ['ET 319', 'NBO', 'ADD', '2027-01-30', '17:25', '2027-01-30', '19:25', 'departure'],
+      ['ET 680', 'ADD', 'DAC', '2027-01-30', '23:50', '2027-01-31', '10:05', 'departure'],
+      ['ET 681', 'DAC', 'ADD', '2027-02-09', '14:20', '2027-02-09', '19:05', 'return'],
+      ['ET 308', 'ADD', 'NBO', '2027-02-09', '23:35', '2027-02-10', '01:55', 'return'],
+    ]);
   });
 });

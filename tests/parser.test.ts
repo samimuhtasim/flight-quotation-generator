@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyReview, findOverwrites, listCorrections } from '../src/ocr/applyReview';
+import { applyReview, findOverwrites, journeyNumbers, listCorrections } from '../src/ocr/applyReview';
 import { buildReview } from '../src/ocr/itineraryParser';
-import { findBlockers, setScalar, setSegmentField, withYear } from '../src/ocr/reviewModel';
+import { findBlockers, setScalar, setSegmentField, setSegmentJourney, withYear } from '../src/ocr/reviewModel';
 import { pageFromText } from '../src/ocr/textLayout';
 import { createQuotation } from '../src/lib/quotationFactory';
 import { formatQuotation } from '../src/lib/quotationFormatter';
@@ -21,11 +21,14 @@ const flights = (model: ReviewModel) => model.segments.map(({ fields, direction 
 const fill = (model: ReviewModel) => applyReview(createQuotation(), model, { flights: 'replace', keep: new Set() });
 
 describe('GDS lines', () => {
-  it('reads the formats in the brief and flags the missing year', () => {
+  it('reads the formats in the brief and uses the next date on the calendar when no year is shown', () => {
     const model = review('1 CX 662 Q 24DEC DAC HKG 2315 0445+1');
-    expect(model.needsYear).toBe(true);
-    expect(findBlockers(model)).toEqual(['Choose the travel year.']);
-    expect(flights(withYear(model, 2026))).toEqual(['DAC HKG 2026-12-24 23:15 2026-12-25 04:45 departure']);
+    expect(model.needsYear).toBe(false);
+    expect(model.year).toBe(2026);
+    expect(findBlockers(model)).toEqual([]);
+    expect(flights(model)).toEqual(['DAC HKG 2026-12-24 23:15 2026-12-25 04:45 departure']);
+    expect(flights(withYear(model, 2027))).toEqual(['DAC HKG 2027-12-24 23:15 2027-12-25 04:45 departure']);
+    expect(review('1 CX 662 Q 24OCT DAC HKG 2315 0445+1').year).toBe(2027);
     expect(model.segments[0].fields.airline.value).toBe('Cathay Pacific');
     expect(flights(withYear(review('1 TG 340 V 14DEC DAC BKK 0200 0530'), 2026))).toEqual(['DAC BKK 2026-12-14 02:00 2026-12-14 05:30 departure']);
   });
@@ -56,6 +59,79 @@ describe('GDS lines', () => {
       'LHR DOH 2027-01-16 14:35 2027-01-16 23:55 return', 'DOH DAC 2027-01-17 01:10 2027-01-17 09:05 return',
     ]);
     expect(model.tripType.value).toBe('round-trip');
+  });
+
+  const GRAPHICAL = `1 ET   319   T   30JAN SAT   NBO ADD   SS1   5:25 PM   7:25 PM
+2 ET   680   T   30JAN SAT   ADD DAC   SS1 11:50 PM   10:05 AM   +1
+3 ET   681   T   09FEB TUE   DAC ADD   SS1 2:20 PM   7:05 PM
+4 ET   308   T   09FEB TUE   ADD NBO   SS1 11:35 PM   1:55 AM   +1`;
+  const GRAPHICAL_FLIGHTS = [
+    'NBO ADD 2027-01-30 17:25 2027-01-30 19:25 departure', 'ADD DAC 2027-01-30 23:50 2027-01-31 10:05 departure',
+    'DAC ADD 2027-02-09 14:20 2027-02-09 19:05 return', 'ADD NBO 2027-02-09 23:35 2027-02-10 01:55 return',
+  ];
+
+  it('reads weekday names and 12 hour times, and takes the year from the weekdays', () => {
+    const model = review(GRAPHICAL);
+    expect(findBlockers(model)).toEqual([]);
+    expect(flights(model)).toEqual(GRAPHICAL_FLIGHTS);
+    expect(model.tripType.value).toBe('round-trip');
+    expect(model.segments.map((segment) => segment.fields.flightNumber.value)).toEqual(['ET 319', 'ET 680', 'ET 681', 'ET 308']);
+    expect(model.segments.every((segment) => segment.fields.airline.value === 'Ethiopian Airlines')).toBe(true);
+    expect(model.segments.map((segment) => segment.fields.originCity.value)).toEqual(['Nairobi', 'Addis Ababa', 'Dhaka', 'Addis Ababa']);
+  });
+
+  it('never takes a weekday for an airport, and forgives a line number read as a letter', () => {
+    expect(flights(review(GRAPHICAL.replace('1 ET', 'TET').replace('4 ET', 'IET')))).toEqual(GRAPHICAL_FLIGHTS);
+    expect(flights(review('1 ET 680 T 30JAN SAT ADDDAC SS1 2350 1005+1'))).toEqual(['ADD DAC 2027-01-30 23:50 2027-01-31 10:05 departure']);
+    expect(flights(review('1 ET 680 T 30JAN SAT ADD DAC SS1 23:50 10:05 +1'))).toEqual(['ADD DAC 2027-01-30 23:50 2027-01-31 10:05 departure']);
+  });
+
+  it.each([
+    ['Sabre', ` 1.1DOE/JOHN MR
+ 1 ET 319T 30JAN 6 NBOADD SS1   525P  725P /DCET /E
+ 2 ET 680T 30JAN 6 ADDDAC SS1  1150P 1005A  31JAN 7 /DCET /E
+ 3 ET 681T 09FEB 2 DACADD SS1   220P  705P /DCET /E
+ 4 ET 308T 09FEB 2 ADDNBO SS1  1135P  155A  10FEB 3 /DCET /E
+TKT/TIME LIMIT
+  1.TAW/`],
+    ['Galileo', ` 1. ET   319 T  30JAN NBOADD HK1   525P  725P O*         SA   E
+ 2. ET   680 T  30JAN ADDDAC HK1  1150P #1005A O*        SA   E
+ 3. ET   681 T  09FEB DACADD HK1   220P  705P O*         TU   E
+ 4. ET   308 T  09FEB ADDNBO HK1  1135P #155A O*         TU   E`],
+    ['copied with tabs', GRAPHICAL.replace(/ {3}/g, '\t')],
+  ])('reads pasted %s text, both ways from one paste', (_, text) => {
+    const model = review(page(text.replace(/\t/g, '    '), 'paste'));
+    expect(flights(model)).toEqual(GRAPHICAL_FLIGHTS);
+    expect(findBlockers(model)).toEqual([]);
+    expect(model.categories.paste).toEqual({ category: 'flights', automatic: true });
+  });
+
+  it('works out each direction when told only that a screenshot has flights', () => {
+    expect(flights(review(page(GRAPHICAL, 'img1', 'flights')))).toEqual(GRAPHICAL_FLIGHTS);
+    // Told every flight is a departure, it believes that.
+    expect(review(page(GRAPHICAL, 'img1', 'departure')).segments.every((segment) => segment.direction === 'departure')).toBe(true);
+  });
+
+  it('numbers multi city flights the way the quotation does, and lets a flight join the one before', () => {
+    const model = review(`1 EK 585 Y 05MAR27 DACDXB HK1 0110 0430
+2 EK 001 Y 05MAR27 DXBLHR HK1 0745 1215
+3 BA 117 Y 12MAR27 LHRJFK HK1 0820 1100
+4 EK 202 Y 20MAR27 JFKDXB HK1 2300 1940+1
+5 EK 586 Y 23MAR27 DXBDAC HK1 0300 0930`);
+    expect(model.tripType.value).toBe('multi-city');
+    expect(journeyNumbers(model)).toEqual([1, 1, 2, 3, 4]);
+    const joined = setSegmentJourney(model, model.segments[4].id, 'same');
+    expect(journeyNumbers(joined)).toEqual([1, 1, 2, 3, 3]);
+    const output = formatQuotation(fill(joined), 'none');
+    expect(output).toContain('Flight 3\n20th March departure from New York');
+    expect(output).not.toContain('Flight 4');
+  });
+
+  it('keeps the year open when one weekday does not fit the others', () => {
+    // 09FEB is a Tuesday in 2027. Read as SUN it would land in another year, so no weekday is trusted.
+    const model = review(GRAPHICAL.replace('09FEB TUE   DAC', '09FEB SUN   DAC'));
+    expect(model.segments.map((segment) => segment.fields.departureDate.value?.slice(0, 4))).toEqual(['2027', '2027', '2027', '2027']);
+    expect(findBlockers(model)).toContain('Check 1 date that does not match the weekday shown.');
   });
 
   it('asks for the arrival date when nothing marks an overnight flight', () => {
@@ -145,11 +221,11 @@ DAC          KUL
     expect(model.notes).toEqual(['Only part of a flight could be read on cut.png. Add that flight by hand, or use a clearer screenshot.']);
   });
 
-  it('uses weekdays as a hint for the year and never applies it', () => {
+  it('works the year out from the weekday on a card', () => {
     const model = review(CARD.replaceAll(' 2026', ''));
-    expect(model.needsYear).toBe(true);
-    expect(model.yearHint).toBe(2026);
-    expect(model.segments[0].fields.departureDate.value).toBe('--11-13');
+    expect(model.needsYear).toBe(false);
+    expect(model.segments[0].fields.departureDate.value).toBe('2026-11-13');
+    expect(findBlockers(model)).toEqual([]);
   });
 
   it('does not take everyday words for airport codes', () => {

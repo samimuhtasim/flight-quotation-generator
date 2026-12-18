@@ -2,12 +2,13 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useContext } from 'react';
 import { today } from '../../lib/browser';
 import { createId } from '../../lib/quotationFactory';
+import { journeyNumbers } from '../../ocr/applyReview';
 import {
-  addReviewSegment, moveReviewSegment, removeReviewSegment, setSegmentDirection, setSegmentField, weekdayProblem, withYear,
+  addReviewSegment, moveReviewSegment, removeReviewSegment, setSegmentDirection, setSegmentField, setSegmentJourney, weekdayProblem, withYear,
 } from '../../ocr/reviewModel';
 import { hasYear } from '../../ocr/tokens';
 import type { ReviewModel, ReviewSegment, SegmentFieldKey } from '../../types/ocr';
-import type { Direction, TripType } from '../../types/quotation';
+import type { Direction, JourneyStart, TripType } from '../../types/quotation';
 import { TRIP_LABELS } from '../form/TripConfiguration';
 import { Button, IconButton, Notice, Section } from '../ui/controls';
 import { ConfidenceBadge, FieldDetails, FieldInput, needsAttention, ReviewFieldControl, SourceContext, type FieldKind } from './ReviewFieldControl';
@@ -36,7 +37,30 @@ const ENDS: { heading: string; fields: FieldSpec[] }[] = [
   },
 ];
 
-function FlightCard({ segment, index, last, change }: { segment: ReviewSegment; index: number; last: boolean; change: Change }) {
+/** Multi city: the numbered flight of the quotation this one is printed under. */
+interface Journey { number: number; previous: number | null }
+
+function JourneySelect({ segment, title, journey, change }: { segment: ReviewSegment; title: string; journey: Journey; change: Change }) {
+  if (journey.previous === null) return <span className="text-[13px] text-muted">Flight 1 in the quotation</span>;
+  const joins = journey.number === journey.previous;
+  return (
+    <label className="flex items-center gap-2 text-[13px] text-muted">
+      <span className="sr-only">Where {title} goes in the quotation</span>
+      <select
+        className="field h-8 w-auto text-sm"
+        value={joins ? 'same' : 'new'}
+        onChange={(event) => change((model) => setSegmentJourney(model, segment.id, event.target.value as JourneyStart))}
+      >
+        <option value="same">Part of Flight {journey.previous} (connection)</option>
+        <option value="new">Starts Flight {journey.previous + 1}</option>
+      </select>
+    </label>
+  );
+}
+
+function FlightCard({ segment, index, last, change, journey }: {
+  segment: ReviewSegment; index: number; last: boolean; change: Change; journey: Journey | null;
+}) {
   const problem = weekdayProblem(segment);
   const { fields } = segment;
   const place = (end: 'origin' | 'destination') => fields[`${end}Code`].value ?? fields[`${end}City`].value;
@@ -60,18 +84,20 @@ function FlightCard({ segment, index, last, change }: { segment: ReviewSegment; 
     <li className="@container rounded-xl border border-line bg-sunken">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-1.5 pl-3 pr-1.5">
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
-        <label className="flex items-center gap-2 text-[13px] text-muted">
-          <ConfidenceBadge confidence={segment.directionConfidence} compact={segment.directionConfidence === 'high'} />
-          <span className="sr-only">Direction of {title}</span>
-          <select
-            className="field h-8 w-auto text-sm"
-            value={segment.direction}
-            onChange={(event) => change((model) => setSegmentDirection(model, segment.id, event.target.value as Direction))}
-          >
-            <option value="departure">Departure flight</option>
-            <option value="return">Return flight</option>
-          </select>
-        </label>
+        {journey ? <JourneySelect segment={segment} title={title} journey={journey} change={change} /> : (
+          <label className="flex items-center gap-2 text-[13px] text-muted">
+            <ConfidenceBadge confidence={segment.directionConfidence} compact={segment.directionConfidence === 'high'} />
+            <span className="sr-only">Direction of {title}</span>
+            <select
+              className="field h-8 w-auto text-sm"
+              value={segment.direction}
+              onChange={(event) => change((model) => setSegmentDirection(model, segment.id, event.target.value as Direction))}
+            >
+              <option value="departure">Departure flight</option>
+              <option value="return">Return flight</option>
+            </select>
+          </label>
+        )}
         <div className="flex">
           <IconButton icon={ArrowUp} label={`Move ${title} up`} disabled={index === 0} onClick={() => change((model) => moveReviewSegment(model, segment.id, -1))} />
           <IconButton icon={ArrowDown} label={`Move ${title} down`} disabled={last} onClick={() => change((model) => moveReviewSegment(model, segment.id, 1))} />
@@ -129,7 +155,8 @@ function YearPicker({ model, change }: { model: ReviewModel; change: Change }) {
               {year}
             </Button>
           ))}
-          {model.yearHint && model.needsYear && <span>The weekdays shown match {model.yearHint}.</span>}
+          {model.year !== null && model.year === model.yearHint && <span>The weekdays shown match {model.yearHint}.</span>}
+          {model.year !== null && model.yearHint === null && <span>No year was shown, so the next date on the calendar is used.</span>}
         </div>
       </fieldset>
     </Notice>
@@ -138,6 +165,9 @@ function YearPicker({ model, change }: { model: ReviewModel; change: Change }) {
 
 export function ReviewFlights({ model, change }: { model: ReviewModel; change: Change }) {
   const add = (direction: Direction) => change((current) => addReviewSegment(current, direction, createId('review')));
+  const multiCity = model.tripType.value === 'multi-city';
+  const numbers = multiCity ? journeyNumbers(model) : [];
+  const journeyOf = (index: number): Journey | null => (multiCity ? { number: numbers[index], previous: index > 0 ? numbers[index - 1] : null } : null);
   return (
     <Section id="review-flights" title="Flight Details" hint="All times are local to each airport.">
       <div className="space-y-4">
@@ -168,13 +198,17 @@ export function ReviewFlights({ model, change }: { model: ReviewModel; change: C
         {model.segments.length > 0 && (
           <ul className="space-y-3">
             {model.segments.map((segment, index) => (
-              <FlightCard key={segment.id} segment={segment} index={index} last={index === model.segments.length - 1} change={change} />
+              <FlightCard key={segment.id} segment={segment} index={index} last={index === model.segments.length - 1} change={change} journey={journeyOf(index)} />
             ))}
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" icon={Plus} onClick={() => add('departure')}>Add departure flight</Button>
-          <Button size="sm" icon={Plus} onClick={() => add('return')}>Add return flight</Button>
+          {multiCity ? <Button size="sm" icon={Plus} onClick={() => add('departure')}>Add flight</Button> : (
+            <>
+              <Button size="sm" icon={Plus} onClick={() => add('departure')}>Add departure flight</Button>
+              <Button size="sm" icon={Plus} onClick={() => add('return')}>Add return flight</Button>
+            </>
+          )}
         </div>
       </div>
     </Section>

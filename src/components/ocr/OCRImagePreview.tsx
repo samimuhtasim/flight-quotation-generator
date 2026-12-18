@@ -9,11 +9,27 @@ import { EditedImage } from './EditedImage';
 import { ImageEditor, rotateEdits } from './ImageEditor';
 import type { Scan, ScanImage } from './useScan';
 
+/** What a screenshot or pasted text shows. Left on automatic, the text decides. */
+export function CategorySelect({ image, scan }: { image: ScanImage; scan: Scan }) {
+  const detected = scan.review?.categories[image.id];
+  return (
+    <select
+      aria-label={`What ${image.name} shows`}
+      className="field h-9 text-sm"
+      disabled={scan.progress !== null}
+      value={image.category ?? ''}
+      onChange={(event) => scan.setCategory(image.id, (event.target.value || null) as ImageCategory | null)}
+    >
+      <option value="">{detected?.automatic ? `Automatic: ${CATEGORY_LABELS[detected.category]}` : 'Work it out automatically'}</option>
+      {IMAGE_CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>)}
+    </select>
+  );
+}
+
 /** One uploaded screenshot with everything that can be done to it. */
 export function OCRImagePreview({ image, scan }: { image: ScanImage; scan: Scan }) {
   const { notify } = useApp();
   const [editing, setEditing] = useState(false);
-  const detected = scan.review?.categories[image.id];
   const busy = scan.progress !== null;
 
   const replace = async () => {
@@ -38,20 +54,11 @@ export function OCRImagePreview({ image, scan }: { image: ScanImage; scan: Scan 
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-sm font-medium" title={image.name}>{image.name}</p>
           <span className={`shrink-0 text-[13px] ${image.error ? 'text-danger' : 'text-muted'}`}>
-            {image.error ? 'Not read' : image.page ? `Read, ${image.page.confidence}%` : 'Not read yet'}
+            {image.error ? 'Not read' : image.page ? 'Read' : 'Not read yet'}
           </span>
         </div>
         {image.error && <p className="text-[13px] text-danger">{image.error}</p>}
-        <select
-          aria-label={`What ${image.name} shows`}
-          className="field h-9 text-sm"
-          disabled={busy}
-          value={image.category ?? ''}
-          onChange={(event) => scan.setCategory(image.id, (event.target.value || null) as ImageCategory | null)}
-        >
-          <option value="">{detected?.automatic ? `Automatic: ${CATEGORY_LABELS[detected.category]}` : 'Detect automatically'}</option>
-          {IMAGE_CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>)}
-        </select>
+        <CategorySelect image={image} scan={scan} />
         <div className="-mb-1 -ml-1.5 mt-auto flex">
           <IconButton icon={RotateCw} label={`Rotate ${image.name}`} disabled={busy} onClick={() => scan.setEdits(image.id, rotateEdits(image.edits, 1))} />
           <IconButton icon={Crop} label={`Crop ${image.name}`} disabled={busy} onClick={() => setEditing(true)} />

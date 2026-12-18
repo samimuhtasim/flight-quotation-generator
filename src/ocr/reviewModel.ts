@@ -1,11 +1,11 @@
 /** Edits made on the review screen. Pure functions, so they are easy to test. */
 import { findAirport } from '../lib/airportLookup';
-import { addDays, makeDate, weekdayOf } from '../lib/dateFormatter';
-import type { Direction } from '../types/quotation';
+import { addDays, daysBetween, makeDate, weekdayOf } from '../lib/dateFormatter';
+import type { Direction, JourneyStart } from '../types/quotation';
 import type {
   Confidence, ReviewCondition, ReviewField, ReviewModel, ReviewSegment, ScalarKey, SegmentFieldKey,
 } from '../types/ocr';
-import { emptyFields } from './rawSegment';
+import { emptyFields, type RawSegment } from './rawSegment';
 import { hasYear } from './tokens';
 
 const DATE_KEYS = ['departureDate', 'arrivalDate'] as const;
@@ -56,6 +56,58 @@ export function withYear(model: ReviewModel, year: number | null): ReviewModel {
   });
   const next = { ...model, segments, year };
   return { ...next, needsYear: needsYear(next) };
+}
+
+/**
+ * Gives year free dates their year from the weekday printed beside them: 30JAN SAT
+ * can only be the next 30 January that falls on a Saturday. Used only when every
+ * year free flight shows a weekday and the dates found lie within a year of each other,
+ * so one misread weekday cannot split a trip across years.
+ */
+export function datesFromWeekdays(flights: RawSegment[], today: string): RawSegment[] {
+  const open = flights.filter(({ fields }) => fields.departureDate.value !== null && !hasYear(fields.departureDate.value));
+  if (open.length === 0 || open.some((flight) => flight.weekday === null)) return flights;
+  const thisYear = Number(today.slice(0, 4));
+  const earliest = addDays(today, -1);
+  const found = new Map<RawSegment, string>();
+  for (const flight of open) {
+    const [month, day] = flight.fields.departureDate.value!.slice(-5).split('-').map(Number);
+    const date = [thisYear, thisYear + 1, thisYear + 2]
+      .map((year) => makeDate(year, month, day))
+      .find((value): value is string => value !== null && value >= earliest && weekdayOf(value) === flight.weekday);
+    if (!date) return flights;
+    found.set(flight, date);
+  }
+  const sorted = [...found.values()].sort();
+  if ((daysBetween(sorted[0], sorted[sorted.length - 1]) ?? Infinity) > 360) return flights;
+
+  return flights.map((flight) => {
+    const date = found.get(flight);
+    if (!date) return flight;
+    const fields = { ...flight.fields, departureDate: { ...flight.fields.departureDate, value: date, partial: date } };
+    const arrival = fields.arrivalDate.value;
+    if (arrival && !hasYear(arrival)) {
+      const [month, day] = arrival.slice(-5).split('-').map(Number);
+      const year = Number(date.slice(0, 4));
+      const same = makeDate(year, month, day);
+      const placed = same && same >= date ? same : makeDate(year + 1, month, day);
+      if (placed) fields.arrivalDate = { ...fields.arrivalDate, value: placed, partial: placed };
+    }
+    return { ...flight, fields };
+  });
+}
+
+/** The year that makes the first flight the next one on the calendar, counting from today. */
+export function upcomingYear(model: ReviewModel, today: string): number | null {
+  const first = model.segments.map(({ fields }) => fields.departureDate.partial).find((date) => date && !hasYear(date));
+  if (!first) return null;
+  const [month, day] = first.slice(-5).split('-').map(Number);
+  const thisYear = Number(today.slice(0, 4));
+  for (const year of [thisYear, thisYear + 1, thisYear + 2, thisYear + 3, thisYear + 4]) {
+    const date = makeDate(year, month, day);
+    if (date && date >= today) return year;
+  }
+  return null;
 }
 
 /** A year whose weekdays match the screenshot, or one printed on another flight. */
@@ -121,6 +173,11 @@ export function setSegmentField(model: ReviewModel, id: string, key: SegmentFiel
     }
     return { ...segment, fields };
   });
+}
+
+/** Multi city trips: puts a flight under the previous flight's heading, or starts a new one. */
+export function setSegmentJourney(model: ReviewModel, id: string, journeyStart: JourneyStart): ReviewModel {
+  return updateSegment(model, id, (segment) => ({ ...segment, journeyStart }));
 }
 
 export function setSegmentDirection(model: ReviewModel, id: string, direction: Direction): ReviewModel {

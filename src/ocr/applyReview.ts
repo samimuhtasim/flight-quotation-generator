@@ -7,6 +7,7 @@
 import { isAllowanceEmpty, sameAllowance } from '../lib/baggageFormatter';
 import { perPassengerFare } from '../lib/fareCalculator';
 import { createId, createSegment, isSegmentBlank } from '../lib/quotationFactory';
+import { splitJourneys } from '../lib/routeBuilder';
 import { hasContent } from '../lib/validationEngine';
 import type { BaggageItem, CabinClass, Direction, FareOption, FlightSegment, Quotation } from '../types/quotation';
 import { SEGMENT_FIELDS, type ReviewModel, type ScalarKey, type SegmentFieldKey } from '../types/ocr';
@@ -128,10 +129,20 @@ export const existingFlights = (quotation: Quotation): FlightSegment[] =>
   quotation.segments.filter((segment) => !isSegmentBlank(segment));
 
 function toFormSegments(model: ReviewModel): FlightSegment[] {
-  return model.segments.map((segment) => createSegment(
-    segment.direction,
-    Object.fromEntries(SEGMENT_FIELDS.map((key: SegmentFieldKey) => [key, segment.fields[key].value ?? ''])),
-  ));
+  return model.segments.map((segment) => createSegment(segment.direction, {
+    ...Object.fromEntries(SEGMENT_FIELDS.map((key: SegmentFieldKey) => [key, segment.fields[key].value ?? ''])),
+    journeyStart: segment.journeyStart ?? 'auto',
+  }));
+}
+
+/**
+ * For multi city trips: which numbered flight of the quotation each reviewed flight
+ * is printed under. Connections share a number, as they do in the quotation.
+ */
+export function journeyNumbers(model: ReviewModel): number[] {
+  const numbers: number[] = [];
+  splitJourneys(toFormSegments(model)).forEach((journey, index) => journey.forEach(() => numbers.push(index + 1)));
+  return numbers;
 }
 
 /** True when the form already holds exactly the scanned flights, so there is nothing to ask. */

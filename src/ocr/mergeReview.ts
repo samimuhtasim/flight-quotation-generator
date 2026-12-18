@@ -81,7 +81,9 @@ export function mergeReview(base: ReviewModel, current: ReviewModel, fresh: Revi
       ? ['Flights were added after you checked the order.']
       : fresh.sequenceNotes,
   };
-  const dated = current.year === null ? merged : withYear(merged, current.year);
+  // A year picked by hand stays. A year worked out automatically is worked out again.
+  const picked = current.year !== base.year ? current.year : null;
+  const dated = picked === null ? merged : withYear(merged, picked);
   return { ...dated, needsYear: needsYear(dated) };
 }
 

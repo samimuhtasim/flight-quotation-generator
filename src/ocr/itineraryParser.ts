@@ -16,7 +16,7 @@ import {
 } from './detailParsers';
 import { parseGdsRows } from './gdsParser';
 import type { RawSegment } from './rawSegment';
-import { findYearHint, withYear } from './reviewModel';
+import { datesFromWeekdays, findYearHint, upcomingYear, withYear } from './reviewModel';
 import { mergeRepeatedFlights, sequenceFlights } from './sequencer';
 import { findPlaces, findTimes } from './tokens';
 
@@ -32,7 +32,7 @@ interface PageResult {
 
 function parsePage(page: OcrPage): PageResult {
   const { category } = page;
-  const readsFlights = category === null || category === 'departure' || category === 'return';
+  const readsFlights = category === null || category === 'flights' || category === 'departure' || category === 'return';
   const gds = readsFlights ? parseGdsRows(page) : { segments: [], usedRows: new Set<number>() };
   const flights = readsFlights ? [...gds.segments, ...parseCards(page, gds.usedRows)] : [];
   if (category === 'departure' || category === 'return') flights.forEach((flight) => { flight.direction = category; });
@@ -104,7 +104,8 @@ function categorise(result: PageResult, segments: ReviewSegment[]): ImageCategor
     const ids = new Set(result.flights.map((flight) => flight.id));
     const mine = segments.filter((segment) => ids.has(segment.id) || segment.source.imageId === result.page.imageId);
     const returns = mine.filter((segment) => segment.direction === 'return').length;
-    return mine.length > 0 && returns > mine.length / 2 ? 'return' : 'departure';
+    if (returns === 0) return 'departure';
+    return returns === mine.length ? 'return' : 'flights';
   }
   const scores: [ImageCategory, number][] = [
     ['baggage', result.baggage.length * 2],
@@ -117,7 +118,8 @@ function categorise(result: PageResult, segments: ReviewSegment[]): ImageCategor
 
 export function buildReview(pages: OcrPage[], today: string): ReviewModel {
   const results = pages.map(parsePage);
-  const { segments, tripType, notes: sequenceNotes } = sequenceFlights(mergeRepeatedFlights(results.flatMap((result) => result.flights)));
+  const flights = datesFromWeekdays(mergeRepeatedFlights(results.flatMap((result) => result.flights)), today);
+  const { segments, tripType, notes: sequenceNotes } = sequenceFlights(flights);
   for (const segment of segments) {
     for (const key of ['departureDate', 'arrivalDate'] as const) {
       const field = segment.fields[key];
@@ -193,7 +195,11 @@ export function buildReview(pages: OcrPage[], today: string): ReviewModel {
       automatic: result.page.category === null,
     }])),
   }, null);
-  return { ...draft, yearHint: findYearHint(draft, today) };
+  // Nobody should have to pick a year. Weekdays decide it, otherwise the next date it can be.
+  // The review screen still shows the year, so it can be changed.
+  const yearHint = findYearHint(draft, today);
+  const year = draft.needsYear ? yearHint ?? upcomingYear(draft, today) : null;
+  return { ...(year === null ? draft : withYear(draft, year)), yearHint };
 }
 
 /** Compares printed per passenger fares with the totals. Never replaces either. */

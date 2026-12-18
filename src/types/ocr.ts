@@ -1,14 +1,16 @@
-import type { ConditionId, Direction, Quotation, TripType } from './quotation';
+import type { ConditionId, Direction, JourneyStart, Quotation, TripType } from './quotation';
 
-export const IMAGE_CATEGORIES = ['departure', 'return', 'baggage', 'fare', 'passenger', 'other'] as const;
+export const IMAGE_CATEGORIES = ['flights', 'departure', 'return', 'baggage', 'fare', 'passenger', 'other'] as const;
 export type ImageCategory = (typeof IMAGE_CATEGORIES)[number];
 
+/** `flights` holds flights in any direction, worked out per flight. */
 export const CATEGORY_LABELS: Record<ImageCategory, string> = {
-  departure: 'Departure itinerary',
-  return: 'Return itinerary',
-  baggage: 'Baggage information',
-  fare: 'Fare information',
-  passenger: 'Passenger information',
+  flights: 'Flights, any direction',
+  departure: 'Departure flights only',
+  return: 'Return flights only',
+  baggage: 'Baggage',
+  fare: 'Fare',
+  passenger: 'Passengers',
   other: 'Other',
 };
 
@@ -90,6 +92,8 @@ export interface ReviewSegment {
   /** Weekday printed beside the departure date, 0 for Sunday. Checked against the calendar. */
   weekday: number | null;
   source: FieldSource;
+  /** Multi city trips only: set when the user says where this flight belongs. */
+  journeyStart?: JourneyStart;
 }
 
 export const SCALAR_KEYS = [
@@ -119,8 +123,9 @@ export interface ReviewModel {
   conditions: ReviewCondition[];
   /** True while any date still lacks a year. */
   needsYear: boolean;
+  /** Travel year of the first flight. Set from the weekdays or the calendar, and open to change. */
   year: number | null;
-  /** Year whose weekdays match the screenshot. Shown as a hint, never applied. */
+  /** Year whose weekdays match the screenshot, when there is one. */
   yearHint: number | null;
   /** Reasons the flight order needs a human look. */
   sequenceNotes: string[];

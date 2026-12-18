@@ -5,18 +5,44 @@
  *   1 CX 662Q 24DEC 4 DACHKG HK2  1115P  445A  25DEC 5 /E      Sabre
  *   1. CX  662 Q  24DEC DACHKG HK2  2315 #0445  O       E TH    Galileo
  *   1  CX 662 Q 24DEC 4*DACHKG HK2    2  2315 0445+1  77W E 0   Amadeus
+ *   1 ET  319  T  30JAN SAT  NBO ADD  SS1 5:25 PM  7:25 PM         Graphical screens
  */
 import { findAirlineByCode } from '../lib/airlineLookup';
 import { findAirport } from '../lib/airportLookup';
 import { formatTime12, makeTime } from '../lib/timeFormatter';
 import type { OcrPage, ReviewField } from '../types/ocr';
 import { emptyFields, oddMinutes, readField, sourceOf, type RawSegment } from './rawSegment';
-import { dateValue, monthNumber } from './tokens';
+import { dateValue, MONTH_PATTERN, monthNumber } from './tokens';
 
 const HEAD = /^[^A-Z0-9]*(?:\d{1,2}[.)]?\s*)??([A-Z][A-Z0-9]|\d[A-Z])\s?(\d{1,4})\s?([A-Z])?\s?(\d{1,2})\s?([A-Z0-9]{3})(\d{2})?(?![A-Z0-9])\s*(.*)$/;
 const CLOCK = /([#*-])?\s?(?<![\d])(\d{3,4})\s?([APNM](?![A-Z0-9]))?(?!\d)\s?(?:([+-])\s?(\d)(?!\d))?/g;
 
 const lettersOnly = (code: string) => code.replace(/0/g, 'O').replace(/1/g, 'I').replace(/5/g, 'S').replace(/8/g, 'B');
+
+const SHORT_WEEKDAYS: Record<string, string> = { SUN: 'SU', MON: 'MO', TUE: 'TU', WED: 'WE', THU: 'TH', FRI: 'FR', SAT: 'SA' };
+const WEEKDAY_AFTER_DATE = new RegExp(`(\\d{1,2}\\s?(?:${MONTH_PATTERN})(?:\\d{2})?)\\s?(SUN|MON|TUE|WED|THU|FRI|SAT)(?![A-Z])`, 'g');
+
+/**
+ * Rewrites the friendlier forms some screens use into the classic GDS form, so one
+ * set of rules reads them all. "5:25 PM" becomes 525P, "17:25" becomes 1725, and a
+ * weekday written as SAT becomes SA, so it is never taken for an airport code.
+ */
+export function normalizeGdsLine(line: string): string {
+  return line
+    .replace(/(?<![\d:])(\d{1,2})[:.](\d{2})\s?([AP])\.?M\.?(?![A-Z])/g, (_, hour: string, minute: string, half: string) => `${hour}${minute}${half}`)
+    .replace(/(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/g, (_, hour: string, minute: string) => `${hour.padStart(2, '0')}${minute}`)
+    .replace(WEEKDAY_AFTER_DATE, (_, date: string, day: string) => `${date} ${SHORT_WEEKDAYS[day]}`);
+}
+
+/**
+ * A line number read as a letter, as in "TET 319" for "1 ET 319". Only used when the
+ * line does not read as it is, and only when the rest is a known airline code.
+ */
+function repairLineNumber(line: string): string | null {
+  const glued = /^([TIL|!])([A-Z0-9]{2})(\s?\d{1,4}\b.*)$/.exec(line);
+  if (!glued || !findAirlineByCode(glued[2])) return null;
+  return `1 ${glued[2]}${glued[3]}`;
+}
 
 /** GDS screens print the weekday as 1 (Monday) to 7 (Sunday) or as two letters. 0 is Sunday here. */
 function weekdayFrom(text: string): number | null {
@@ -26,7 +52,7 @@ function weekdayFrom(text: string): number | null {
   return index === -1 ? null : index;
 }
 
-interface AirportPair { from: string; to: string; end: number; corrected: boolean }
+interface AirportPair { from: string; to: string; start: number; end: number; corrected: boolean }
 
 function findAirportPair(text: string): AirportPair | null {
   let unknown: AirportPair | null = null;
@@ -36,7 +62,7 @@ function findAirportPair(text: string): AirportPair | null {
     const [rawFrom, rawTo] = [match[1], match[2]];
     if (![rawFrom, rawTo].every((code) => code.replace(/\d/g, '').length >= 2)) continue;
     const [from, to] = [lettersOnly(rawFrom), lettersOnly(rawTo)];
-    const pair = { from, to, end: match.index + match[0].length, corrected: from !== rawFrom || to !== rawTo };
+    const pair = { from, to, start: match.index, end: match.index + match[0].length, corrected: from !== rawFrom || to !== rawTo };
     if (findAirport(from) && findAirport(to)) return pair;
     if (!pair.corrected) unknown ??= pair;
   }
@@ -62,8 +88,9 @@ export function parseGdsRows(page: OcrPage): { segments: RawSegment[]; usedRows:
   page.rows.forEach((row, rowIndex) => {
     // A zero with a mark through it can still come back as @ or a slashed O.
     const unclear = /[@\u00d8\u00f8]/.test(row.text);
-    const line = row.text.replace(/[@\u00d8\u00f8]/g, '0').replace(/\s+/g, ' ').trim().toUpperCase();
-    const head = HEAD.exec(line);
+    const line = normalizeGdsLine(row.text.replace(/[@\u00d8\u00f8]/g, '0').replace(/\s+/g, ' ').trim().toUpperCase());
+    const repaired = HEAD.test(line) ? null : repairLineNumber(line);
+    const head = HEAD.exec(repaired ?? line);
     if (!head) return;
     const [, airlineCode, flightDigits, , day, monthText, year, rest] = head;
     const month = monthNumber(monthText);
@@ -105,7 +132,7 @@ export function parseGdsRows(page: OcrPage): { segments: RawSegment[]; usedRows:
       if (airport) fields[`${end}City`] = read(airport.city, note);
     }
     fields.departureDate = { ...read(date, unclearNote), partial: date };
-    const weekday = weekdayFrom(rest.slice(0, airports.end - 6));
+    const weekday = weekdayFrom(rest.slice(0, airports.start));
 
     let arrivalOffset: number | null = null;
     const [departure, arrival] = clocks;

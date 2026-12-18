@@ -9,12 +9,21 @@ import { isAcceptedImage, loadImage, NO_EDITS, prepareForOcr, type ImageEdits } 
 import { buildReview } from '../../ocr/itineraryParser';
 import { hasCorrections, mergeReview } from '../../ocr/mergeReview';
 import { EngineError, OcrProcessor } from '../../ocr/ocrProcessor';
+import { pageFromText } from '../../ocr/textLayout';
 import type { ImageCategory, OcrPage, OcrRecord, ReviewModel } from '../../types/ocr';
 
+/**
+ * A screenshot, or text pasted from a GDS or an airline site. Pasted text skips the
+ * reading step and goes through the same parsers and review as a screenshot.
+ */
 export interface ScanImage {
   id: string;
+  kind: 'image' | 'text';
   name: string;
+  /** Empty for pasted text. */
   url: string;
+  /** The pasted text itself. Empty for screenshots. */
+  text: string;
   edits: ImageEdits;
   /** Null means "work it out from the text". */
   category: ImageCategory | null;
@@ -49,7 +58,7 @@ export function useScan() {
 
   useEffect(() => () => processor.stop(), [processor]);
 
-  const imagesKey = JSON.stringify(images.map(({ id, category, edits, url }) => [id, category, edits, url]));
+  const imagesKey = JSON.stringify(images.map(({ id, category, edits, url, text }) => [id, category, edits, url, text]));
   const change = (id: string, values: Partial<ScanImage>) =>
     setImages((list) => list.map((image) => (image.id === id ? { ...image, ...values } : image)));
   const unread = { page: null, pageSize: null, error: null };
@@ -57,15 +66,35 @@ export function useScan() {
   /** Adds the usable files and returns the names of the others. */
   const addFiles = (files: File[]): string[] => {
     const accepted = files.filter(isAcceptedImage);
-    setImages((list) => [...list, ...accepted.map((file) => ({
-      id: createId('img'), name: file.name || 'Pasted screenshot', url: URL.createObjectURL(file), edits: NO_EDITS, category: null, ...unread,
+    setImages((list) => [...list, ...accepted.map((file): ScanImage => ({
+      id: createId('img'), kind: 'image', name: file.name || 'Pasted screenshot', url: URL.createObjectURL(file), text: '', edits: NO_EDITS, category: null, ...unread,
     }))]);
     return files.filter((file) => !accepted.includes(file)).map((file) => file.name);
   };
 
+  /** Tabs and non breaking spaces from copied screens become plain spaces, so columns line up. */
+  const tidy = (text: string) => text.replace(/\t/g, '    ').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').trim();
+
+  /** Adds pasted text. Returns false when there is nothing in it. */
+  const addText = (text: string): boolean => {
+    const clean = tidy(text);
+    if (!clean) return false;
+    const id = createId('txt');
+    setImages((list) => {
+      const number = list.filter((image) => image.kind === 'text').length + 1;
+      return [...list, {
+        id, kind: 'text', name: `Pasted text ${number}`, url: '', text: clean, edits: NO_EDITS, category: null,
+        page: pageFromText(clean, id), pageSize: null, error: null,
+      }];
+    });
+    return true;
+  };
+
+  const updateText = (id: string, text: string) => change(id, { text, page: pageFromText(tidy(text), id) });
+
   const removeImage = (id: string) => setImages((list) => {
     const gone = list.find((image) => image.id === id);
-    if (gone) URL.revokeObjectURL(gone.url);
+    if (gone?.url) URL.revokeObjectURL(gone.url);
     return list.filter((image) => image.id !== id);
   });
 
@@ -114,7 +143,7 @@ export function useScan() {
 
     const pages = images.flatMap((image) => {
       const read = done.get(image.id);
-      return read?.page ? [{ ...read.page, imageName: image.name, category: image.category }] : [];
+      return read?.page && read.page.rows.length > 0 ? [{ ...read.page, imageName: image.name, category: image.category }] : [];
     });
     const fresh = buildReview(pages, today());
     if (failures.length > 0) fresh.notes.push(`Could not read ${failures.join(', ')}.`);
@@ -137,7 +166,7 @@ export function useScan() {
   });
 
   return {
-    images, addFiles, removeImage, replaceImage,
+    images, addFiles, addText, updateText, removeImage, replaceImage,
     setEdits: (id: string, edits: ImageEdits) => change(id, { edits, ...unread }),
     setCategory: (id: string, category: ImageCategory | null) => change(id, { category }),
     progress, readImages, stopReading: () => cancel.current?.(),
@@ -146,7 +175,7 @@ export function useScan() {
     isStale: review !== null && reviewedKey !== imagesKey,
     toRecord,
     reset: () => {
-      images.forEach((image) => URL.revokeObjectURL(image.url));
+      images.forEach((image) => { if (image.url) URL.revokeObjectURL(image.url); });
       setImages([]);
       setReview(null);
       setBase(null);

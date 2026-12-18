@@ -13,6 +13,8 @@ type End = 'origin' | 'destination';
 
 /** Where this sales team's trips usually begin. Only used to order flights that show no year. */
 const HOME_COUNTRY = 'BD';
+/** Days. A possible order that makes the trip this much longer is not the real one. */
+const CLEARLY_SHORTER = 90;
 
 const code = (segment: RawSegment, end: End) =>
   segment.fields[`${end}Code`].value ?? segment.fields[`${end}City`].value ?? '';
@@ -147,12 +149,17 @@ function orderByDate(segments: RawSegment[]): Ordering {
     const span = daysBetween(dates[0].departure, dates[dates.length - 1].departure) ?? 999;
     const home = findAirport(code(list[0], 'origin'))?.country === HOME_COUNTRY ? 1 : 0;
     return { list, start, labels, home, span };
-  }).sort((a, b) => b.labels - a.labels || b.home - a.home || a.span - b.span || a.start - b.start);
+  }).sort((a, b) => b.labels - a.labels
+    // A much shorter trip is the real one. The home airport only settles close calls.
+    || (Math.abs(a.span - b.span) > CLEARLY_SHORTER ? a.span - b.span : 0)
+    || b.home - a.home || a.span - b.span || a.start - b.start);
 
   const best = options[0];
   const labelled = best.list.every((segment) => segment.direction !== null);
-  // Sure when the labels say so, or when the home airport and the shortest trip agree.
-  const agreed = best.home === 1 && options.every((option) => best.span <= option.span);
+  // Sure when the labels say so, when every other order makes a far longer trip,
+  // or when the home airport and the shortest trip agree.
+  const agreed = options.every((option) => option === best || option.span - best.span > CLEARLY_SHORTER)
+    || (best.home === 1 && options.every((option) => best.span <= option.span));
   return {
     segments: best.list,
     notes: options.length > 1 && !labelled && !agreed
